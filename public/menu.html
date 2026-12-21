@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <!-- ========================================
+         1. PAGE SETTINGS
+    ========================================= -->
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="Forkly Food Delivery Glow Logo.png">
+
+
+    <!-- ========================================
+         2. PAGE TITLE
+    ========================================= -->
+
+    <title>Menu | Forkly</title>
+
+
+    <!-- ========================================
+         3. GOOGLE FONTS
+    ========================================= -->
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+
+
+    <!-- ========================================
+         4. MAIN CSS
+    ========================================= -->
+
+    <link rel="stylesheet" href="css/style.css">
+
+</head>
+
+
+<body>
+
+    <!-- ========================================
+         5. NAVIGATION BAR
+    ========================================= -->
+
+    <div id="app-nav"></div>
+
+
+    <!-- ========================================
+         6. MAIN MENU CONTENT
+    ========================================= -->
+
+    <main class="container">
+
+
+        <!-- Menu Hero Section -->
+
+        <section class="menu-hero">
+
+            <div>
+
+                <span class="eyebrow">
+                    FRESH • TASTY • DELIVERED
+                </span>
+
+                <h1>
+                    Hungry? Let's <em>fix that.</em>
+                </h1>
+
+                <p class="muted">
+                    Your next favourite meal is just a few clicks away.
+                </p>
+
+            </div>
+
+
+            <!-- Delivery Location -->
+
+            <div class="delivery-pill">
+
+                ⌖ Delivering to
+
+                <b id="delivery-location">
+                    your address
+                </b>
+
+            </div>
+
+        </section>
+
+
+        <!-- ========================================
+             7. PROMOTIONAL BANNER
+        ========================================= -->
+
+        <section class="promo">
+
+            <div>
+
+                <span>
+                    FIRST ORDER SPECIAL
+                </span>
+
+                <h2>
+                    Good food. Great mood.
+                </h2>
+
+                <p>
+                    Freshly prepared favourites, delivered to your door.
+                </p>
+
+            </div>
+
+
+            <div class="promo-art">
+                🍔
+            </div>
+
+        </section>
+
+
+        <!-- ========================================
+             8. MENU SEARCH SECTION
+        ========================================= -->
+
+        <div class="section-head">
+
+            <div>
+
+                <span class="eyebrow">
+                    EXPLORE OUR MENU
+                </span>
+
+                <h2>
+                    Find your <em>favourite.</em>
+                </h2>
+
+            </div>
+
+
+            <!-- Search Food -->
+
+            <input
+                id="menu-search"
+                class="search-input"
+                placeholder="Search food..."
+            >
+
+        </div>
+
+
+        <!-- ========================================
+             9. FOOD CATEGORIES
+        ========================================= -->
+
+        <div id="category-list" class="category-list">
+
+            <button class="chip active" data-category="all">
+                All
+            </button>
+
+        </div>
+
+
+        <!-- ========================================
+             10. FOOD MENU GRID
+        ========================================= -->
+
+        <div id="menu-grid" class="food-grid">
+
+            <div class="loading">
+                Loading delicious food...
+            </div>
+
+        </div>
+
+
+    </main>
+
+
+    <!-- ========================================
+         11. JAVASCRIPT FILES
+    ========================================= -->
+
+    <!-- Common JavaScript -->
+
+    <script src="js/common.js"></script>
+
+
+    <!-- Menu JavaScript -->
+
+    <script src="js/menu.js"></script>
+
+</body>
+
+</html>

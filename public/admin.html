@@ -1,0 +1,174 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Admin Dashboard | Forkly</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="Forkly Food Delivery Glow Logo.png">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <div id="app-nav"></div>
+
+    <main class="container admin-main">
+
+        <span class="eyebrow">RESTAURANT CONTROL CENTER</span>
+
+        <h1>Admin <em>dashboard.</em></h1>
+
+        <!-- DASHBOARD STATISTICS -->
+        <div id="admin-stats" class="stats-grid"></div>
+
+
+        <!-- MANAGE ORDERS -->
+        <section class="admin-section">
+
+            <div class="section-head">
+                <h2>Manage <em>orders</em></h2>
+
+                <button class="secondary-btn" id="refresh-orders">
+                    ↻ Refresh
+                </button>
+            </div>
+
+            <div id="admin-orders"></div>
+
+        </section>
+
+
+        <!-- MENU MANAGEMENT -->
+        <section class="admin-section">
+
+            <div class="section-head">
+                <h2>Menu <em>management</em></h2>
+            </div>
+
+            <form id="add-food-form" class="admin-form">
+
+                <input
+                    id="food-name"
+                    placeholder="Food name"
+                    required
+                >
+
+                <select id="food-category" required></select>
+
+                <input
+                    id="food-price"
+                    type="number"
+                    min="1"
+                    placeholder="Price (Rs)"
+                    required
+                >
+
+                <input
+                    id="food-image"
+                    placeholder="Image URL (optional)"
+                >
+
+                <input
+                    id="food-description"
+                    placeholder="Description"
+                >
+
+                <button class="primary-btn" type="submit">
+                    + Add food
+                </button>
+
+            </form>
+
+            <div id="admin-menu"></div>
+
+        </section>
+
+
+        <!-- CATEGORY MANAGEMENT -->
+        <section class="admin-section">
+
+            <h2>Add <em>category</em></h2>
+
+            <form id="add-category-form" class="admin-form">
+
+                <input
+                    id="category-name"
+                    placeholder="Category name"
+                    required
+                >
+
+                <input
+                    id="category-description"
+                    placeholder="Description"
+                >
+
+                <button class="secondary-btn" type="submit">
+                    Add category
+                </button>
+
+            </form>
+
+        </section>
+
+
+        <!-- MANAGE ADMINS -->
+        <section class="admin-section">
+
+            <div class="section-head">
+                <h2>Manage <em>admins</em></h2>
+            </div>
+
+            <p>
+                Create new administrator accounts for your Forkly restaurant system.
+            </p>
+
+            <form id="add-admin-form" class="admin-form">
+
+                <input
+                    type="text"
+                    id="admin-name"
+                    placeholder="New admin full name"
+                    required
+                >
+
+                <input
+                    type="email"
+                    id="admin-email"
+                    placeholder="New admin email address"
+                    required
+                >
+
+                <input
+                    type="password"
+                    id="admin-password"
+                    placeholder="Password (minimum 8 characters)"
+                    minlength="8"
+                    required
+                >
+
+                <button class="primary-btn" type="submit">
+                    + Create Admin
+                </button>
+
+            </form>
+
+            <div id="admin-create-message" class="notice"></div>
+
+        </section>
+
+
+        <!-- GENERAL MESSAGE -->
+        <div id="admin-message" class="notice"></div>
+
+    </main>
+
+
+    <script src="js/common.js"></script>
+    <script src="js/admin.js"></script>
+
+</body>
+</html>

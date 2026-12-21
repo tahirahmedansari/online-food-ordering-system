@@ -1,0 +1,224 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="icon" type="image/png" href="Forkly Food Delivery Glow Logo.png">
+
+    <title>Forkly | Food, Delivered Better</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="auth-body">
+
+<main class="auth-layout">
+
+    <section class="auth-hero">
+
+        <a class="brand" href="/">
+            <span class="brand-mark">F</span>forkly<span class="orange">.</span>
+        </a>
+
+        <div class="hero-copy">
+
+            <span class="eyebrow">● GOOD FOOD, GOOD MOOD</span>
+
+            <h1>Your cravings.<br>Our <em>priority.</em></h1>
+
+            <p>
+                Discover delicious food, order your favourites and enjoy every bite delivered to your door.
+            </p>
+
+            <div class="perks">
+                <span>✦ Freshly prepared</span>
+                <span>◷ Fast delivery</span>
+                <span>♡ Made with love</span>
+            </div>
+
+        </div>
+
+        <div class="hero-food">
+
+            <img
+                src="https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=1100&q=85"
+                alt="Gourmet burger"
+            >
+
+            <div>
+                <b>Made for food lovers.</b>
+                <small>Fresh flavours, every day.</small>
+            </div>
+
+            <strong>★ 4.9</strong>
+
+        </div>
+
+        <small class="copyright">
+            © 2026 Forkly. All rights reserved.
+        </small>
+
+    </section>
+
+
+    <section class="auth-panel">
+
+        <div class="auth-top">
+            Already have an account?
+            <button class="link-btn" id="top-signup">Create account</button>
+        </div>
+
+        <div class="auth-card">
+
+            <a class="brand mobile-brand" href="/">
+                <span class="brand-mark">F</span>forkly<span class="orange">.</span>
+            </a>
+
+
+            <!-- LOGIN VIEW -->
+            <div id="login-view">
+
+                <span class="eyebrow">WELCOME BACK 👋</span>
+
+                <h2>Let's get you <em>fed.</em></h2>
+
+                <p class="muted">
+                    Log in to explore your favourite meals.
+                </p>
+
+                <!-- Role selection removed -->
+
+                <form id="loginForm">
+
+                    <label>Email address</label>
+
+                    <input
+                        id="login-email"
+                        type="email"
+                        placeholder="you@example.com"
+                        required
+                    >
+
+                    <label>Password</label>
+
+                    <div class="password-wrap">
+
+                        <input
+                            id="login-password"
+                            type="password"
+                            placeholder="Enter your password"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="show-pass"
+                            data-target="login-password"
+                        >Show</button>
+
+                    </div>
+
+                    <button class="primary-btn full" type="submit">
+                        Log in <span>→</span>
+                    </button>
+
+                </form>
+
+                <p class="switch-line">
+                    Don't have an account?
+                    <button class="link-btn" id="show-signup">Sign up</button>
+                </p>
+
+            </div>
+
+
+            <!-- SIGNUP VIEW -->
+            <div id="signup-view" class="hidden">
+
+                <span class="eyebrow">JOIN THE FORKLY FAMILY ✨</span>
+
+                <h2>Create your <em>account.</em></h2>
+
+                <p class="muted">
+                    Sign up and get your favourite food delivered.
+                </p>
+
+                <form id="signupForm" class="signup-form">
+
+                    <label>Full name</label>
+                    <input id="signup-name" required placeholder="Your full name">
+
+                    <label>Email address</label>
+                    <input id="signup-email" type="email" required placeholder="you@example.com">
+
+                    <label>Phone number</label>
+                    <input id="signup-phone" required placeholder="03XXXXXXXXX">
+
+                    <label>Delivery address</label>
+                    <input id="signup-address" required placeholder="Street, area, city">
+
+                    <label>Password</label>
+
+                    <div class="password-wrap">
+
+                        <input
+                            id="signup-password"
+                            type="password"
+                            minlength="8"
+                            required
+                            placeholder="At least 8 characters"
+                        >
+
+                        <button
+                            type="button"
+                            class="show-pass"
+                            data-target="signup-password"
+                        >Show</button>
+
+                    </div>
+
+                    <label>Confirm password</label>
+
+                    <input
+                        id="confirm-password"
+                        type="password"
+                        minlength="8"
+                        required
+                        placeholder="Repeat password"
+                    >
+
+                    <button class="primary-btn full" type="submit">
+                        Create account <span>→</span>
+                    </button>
+
+                </form>
+
+                <p class="switch-line">
+                    Already have an account?
+                    <button class="link-btn" id="show-login">Log in</button>
+                </p>
+
+            </div>
+
+            <div id="auth-message" class="notice"></div>
+
+        </div>
+
+        <small class="terms">
+            By continuing, you agree to Forkly's Terms of Service and Privacy Policy.
+        </small>
+
+    </section>
+
+</main>
+
+<script src="js/auth.js"></script>
+
+</body>
+</html>
