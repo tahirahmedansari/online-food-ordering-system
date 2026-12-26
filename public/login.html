@@ -82,6 +82,7 @@
 
 
             <!-- LOGIN VIEW -->
+
             <div id="login-view">
 
                 <span class="eyebrow">WELCOME BACK 👋</span>
@@ -91,8 +92,6 @@
                 <p class="muted">
                     Log in to explore your favourite meals.
                 </p>
-
-                <!-- Role selection removed -->
 
                 <form id="loginForm">
 
@@ -124,6 +123,16 @@
 
                     </div>
 
+                    <div style="text-align:right;margin-top:10px;margin-bottom:18px;">
+                        <button
+                            type="button"
+                            class="link-btn"
+                            id="forgot-password-link"
+                        >
+                            Forgot password?
+                        </button>
+                    </div>
+
                     <button class="primary-btn full" type="submit">
                         Log in <span>→</span>
                     </button>
@@ -139,6 +148,7 @@
 
 
             <!-- SIGNUP VIEW -->
+
             <div id="signup-view" class="hidden">
 
                 <span class="eyebrow">JOIN THE FORKLY FAMILY ✨</span>
@@ -205,6 +215,147 @@
                 </p>
 
             </div>
+
+
+            <!-- FORGOT PASSWORD VIEW -->
+
+            <div id="forgot-view" class="hidden">
+
+                <span class="eyebrow">ACCOUNT RECOVERY 🔐</span>
+
+                <h2>Forgot your <em>password?</em></h2>
+
+                <p class="muted">
+                    Enter your registered email address. We'll send you a verification code.
+                </p>
+
+                <form id="forgotForm">
+
+                    <label>Email address</label>
+
+                    <input
+                        id="forgot-email"
+                        type="email"
+                        required
+                        placeholder="you@example.com"
+                    >
+
+                    <button class="primary-btn full" type="submit">
+                        Send OTP <span>→</span>
+                    </button>
+
+                </form>
+
+                <p class="switch-line">
+                    Remember your password?
+                    <button type="button" class="link-btn" id="back-to-login-1">
+                        Back to login
+                    </button>
+                </p>
+
+            </div>
+
+
+            <!-- OTP VERIFICATION VIEW -->
+
+            <div id="otp-view" class="hidden">
+
+                <span class="eyebrow">EMAIL VERIFICATION ✉️</span>
+
+                <h2>Verify your <em>email.</em></h2>
+
+                <p class="muted">
+                    Enter the 6-digit code sent to your email address.
+                </p>
+
+                <form id="otpForm">
+
+                    <label>6-digit OTP</label>
+
+                    <input
+                        id="reset-otp"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="6"
+                        pattern="[0-9]{6}"
+                        required
+                        placeholder="Enter OTP"
+                    >
+
+                    <button class="primary-btn full" type="submit">
+                        Verify OTP <span>→</span>
+                    </button>
+
+                </form>
+
+                <p class="switch-line">
+                    Didn't receive the code?
+                    <button type="button" class="link-btn" id="resend-otp">
+                        Resend OTP
+                    </button>
+                </p>
+
+                <p class="switch-line">
+                    <button type="button" class="link-btn" id="back-to-login-2">
+                        Back to login
+                    </button>
+                </p>
+
+            </div>
+
+
+            <!-- RESET PASSWORD VIEW -->
+
+            <div id="reset-view" class="hidden">
+
+                <span class="eyebrow">CREATE NEW PASSWORD 🔒</span>
+
+                <h2>Reset your <em>password.</em></h2>
+
+                <p class="muted">
+                    Choose a strong password for your Forkly account.
+                </p>
+
+                <form id="resetForm">
+
+                    <label>New password</label>
+
+                    <div class="password-wrap">
+
+                        <input
+                            id="new-password"
+                            type="password"
+                            minlength="8"
+                            required
+                            placeholder="At least 8 characters"
+                        >
+
+                        <button
+                            type="button"
+                            class="show-pass"
+                            data-target="new-password"
+                        >Show</button>
+
+                    </div>
+
+                    <label>Confirm new password</label>
+
+                    <input
+                        id="confirm-new-password"
+                        type="password"
+                        minlength="8"
+                        required
+                        placeholder="Repeat new password"
+                    >
+
+                    <button class="primary-btn full" type="submit">
+                        Reset Password <span>→</span>
+                    </button>
+
+                </form>
+
+            </div>
+
 
             <div id="auth-message" class="notice"></div>
 

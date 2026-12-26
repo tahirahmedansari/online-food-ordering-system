@@ -1,6 +1,13 @@
+
 const $ = id => document.getElementById(id);
 
-// Show messages
+let resetEmail = "";
+let verifiedOTP = "";
+
+// ========================================
+// SHOW MESSAGES
+// ========================================
+
 function authMessage(text, error = false) {
     $("auth-message").textContent = text;
     $("auth-message").style.color = error
@@ -8,27 +15,109 @@ function authMessage(text, error = false) {
         : "#ffad7d";
 }
 
-// Switch to signup
+
+// ========================================
+// EMAIL VALIDATION
+// ========================================
+
+function isValidEmail(email) {
+
+    const emailRegex =
+        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+    if (!emailRegex.test(email)) {
+        return false;
+    }
+
+    const domain = email.split("@")[1].toLowerCase();
+
+    const allowedDomains = [
+        "gmail.com",
+        "outlook.com",
+        "hotmail.com",
+        "yahoo.com",
+        "icloud.com",
+        "proton.me",
+        "protonmail.com"
+    ];
+
+    return allowedDomains.includes(domain);
+}
+
+
+// ========================================
+// VIEW SWITCHING
+// ========================================
+
+function hideAllViews() {
+
+    [
+        "login-view",
+        "signup-view",
+        "forgot-view",
+        "otp-view",
+        "reset-view"
+    ].forEach(id => {
+        $(id).classList.add("hidden");
+    });
+
+}
+
 function showSignup() {
-    $("login-view").classList.add("hidden");
+
+    hideAllViews();
+
     $("signup-view").classList.remove("hidden");
+
     authMessage("");
 }
 
-// Switch to login
 function showLogin() {
-    $("signup-view").classList.add("hidden");
+
+    hideAllViews();
+
     $("login-view").classList.remove("hidden");
+
+    resetEmail = "";
+    verifiedOTP = "";
+
     authMessage("");
 }
+
+function showForgotPassword() {
+
+    hideAllViews();
+
+    $("forgot-view").classList.remove("hidden");
+
+    $("forgot-email").value = $("login-email").value.trim();
+
+    authMessage("");
+}
+
+
+// ========================================
+// VIEW BUTTONS
+// ========================================
 
 $("show-signup").onclick = showSignup;
 $("top-signup").onclick = showSignup;
 $("show-login").onclick = showLogin;
 
-// Show / Hide password
+$("forgot-password-link").onclick = showForgotPassword;
+
+$("back-to-login-1").onclick = showLogin;
+$("back-to-login-2").onclick = showLogin;
+
+
+// ========================================
+// SHOW / HIDE PASSWORD
+// ========================================
+
 document.querySelectorAll(".show-pass").forEach(button => {
+
     button.onclick = () => {
+
         const input = $(button.dataset.target);
 
         input.type = input.type === "password"
@@ -38,16 +127,25 @@ document.querySelectorAll(".show-pass").forEach(button => {
         button.textContent = input.type === "password"
             ? "Show"
             : "Hide";
+
     };
+
 });
 
-// API request function
+
+// ========================================
+// API REQUEST FUNCTION
+// ========================================
+
 async function send(url, data) {
+
     const response = await fetch(url, {
         method: "POST",
+
         headers: {
             "Content-Type": "application/json"
         },
+
         body: JSON.stringify(data)
     });
 
@@ -60,63 +158,351 @@ async function send(url, data) {
     return result;
 }
 
+
+// ========================================
 // LOGIN
+// ========================================
+
 $("loginForm").onsubmit = async e => {
+
     e.preventDefault();
+
+    const email = $("login-email").value.trim();
+
+    if (!isValidEmail(email)) {
+
+        return authMessage(
+            "Please enter a valid email address.",
+            true
+        );
+
+    }
 
     authMessage("Signing you in...");
 
     try {
+
         const data = await send("/api/login", {
-            email: $("login-email").value,
+
+            email: email,
+
             password: $("login-password").value
+
         });
 
         window.location.href = data.redirect;
 
     } catch (error) {
+
         authMessage(error.message, true);
+
     }
+
 };
 
+
+// ========================================
 // SIGNUP
+// ========================================
+
 $("signupForm").onsubmit = async e => {
+
     e.preventDefault();
+
+    const email = $("signup-email").value.trim();
+
+    if (!isValidEmail(email)) {
+
+        return authMessage(
+            "Invalid email! Use Gmail, Yahoo, Outlook or another supported email.",
+            true
+        );
+
+    }
 
     if (
         $("signup-password").value !==
         $("confirm-password").value
     ) {
-        return authMessage("Passwords do not match.", true);
+
+        return authMessage(
+            "Passwords do not match.",
+            true
+        );
+
     }
 
     authMessage("Creating your account...");
 
     try {
+
         await send("/api/signup", {
+
             full_name: $("signup-name").value,
-            email: $("signup-email").value,
+
+            email: email,
+
             password: $("signup-password").value,
+
             phone: $("signup-phone").value,
+
             address: $("signup-address").value
+
         });
 
         window.location.href = "/menu.html";
 
     } catch (error) {
+
         authMessage(error.message, true);
+
     }
+
 };
 
-// Check existing login session
+
+// ========================================
+// FORGOT PASSWORD - SEND OTP
+// ========================================
+
+$("forgotForm").onsubmit = async e => {
+
+    e.preventDefault();
+
+    const email = $("forgot-email").value.trim();
+
+    if (!isValidEmail(email)) {
+
+        return authMessage(
+            "Please enter a valid email address.",
+            true
+        );
+
+    }
+
+    resetEmail = email;
+
+    authMessage("Sending verification code...");
+
+    try {
+
+        const data = await send("/api/forgot-password", {
+
+            email: resetEmail
+
+        });
+
+        hideAllViews();
+
+        $("otp-view").classList.remove("hidden");
+
+        authMessage(
+            data.message || "If your account is registered, an OTP has been sent to your email."
+        );
+
+    } catch (error) {
+
+        authMessage(error.message, true);
+
+    }
+
+};
+
+
+// ========================================
+// VERIFY OTP
+// ========================================
+
+$("otpForm").onsubmit = async e => {
+
+    e.preventDefault();
+
+    const otp = $("reset-otp").value.trim();
+
+    if (!/^\d{6}$/.test(otp)) {
+
+        return authMessage(
+            "Please enter a valid 6-digit OTP.",
+            true
+        );
+
+    }
+
+    authMessage("Verifying OTP...");
+
+    try {
+
+        const data = await send("/api/verify-reset-otp", {
+
+            email: resetEmail,
+
+            otp: otp
+
+        });
+
+        verifiedOTP = otp;
+
+        hideAllViews();
+
+        $("reset-view").classList.remove("hidden");
+
+        authMessage(
+            data.message || "OTP verified successfully. Set your new password."
+        );
+
+    } catch (error) {
+
+        authMessage(error.message, true);
+
+    }
+
+};
+
+
+// ========================================
+// RESEND OTP
+// ========================================
+
+$("resend-otp").onclick = async () => {
+
+    if (!resetEmail) {
+
+        return authMessage(
+            "Please enter your email address again.",
+            true
+        );
+
+    }
+
+    authMessage("Requesting a new OTP...");
+
+    try {
+
+        const data = await send("/api/forgot-password", {
+
+            email: resetEmail
+
+        });
+
+        $("reset-otp").value = "";
+
+        verifiedOTP = "";
+
+        authMessage(
+            data.message || "If your account is registered, a new OTP has been sent."
+        );
+
+    } catch (error) {
+
+        authMessage(error.message, true);
+
+    }
+
+};
+
+
+// ========================================
+// RESET PASSWORD
+// ========================================
+
+$("resetForm").onsubmit = async e => {
+
+    e.preventDefault();
+
+    const newPassword = $("new-password").value;
+
+    const confirmPassword = $("confirm-new-password").value;
+
+    if (newPassword.length < 8) {
+
+        return authMessage(
+            "Password must contain at least 8 characters.",
+            true
+        );
+
+    }
+
+    if (newPassword !== confirmPassword) {
+
+        return authMessage(
+            "Passwords do not match.",
+            true
+        );
+
+    }
+
+    if (!verifiedOTP) {
+
+        return authMessage(
+            "Please verify your OTP first.",
+            true
+        );
+
+    }
+
+    authMessage("Updating your password...");
+
+    try {
+
+        const data = await send("/api/reset-password", {
+
+            email: resetEmail,
+
+            otp: verifiedOTP,
+
+            newPassword: newPassword
+
+        });
+
+        authMessage(
+            data.message || "Password reset successfully!"
+        );
+
+        $("resetForm").reset();
+
+        $("otpForm").reset();
+
+        resetEmail = "";
+        verifiedOTP = "";
+
+        setTimeout(() => {
+
+            showLogin();
+
+            authMessage(
+                "Password reset successfully. Please log in with your new password."
+            );
+
+        }, 1500);
+
+    } catch (error) {
+
+        authMessage(error.message, true);
+
+    }
+
+};
+
+
+// ========================================
+// CHECK EXISTING LOGIN SESSION
+// ========================================
+
 fetch("/api/me")
+
     .then(response => response.json())
+
     .then(data => {
+
         if (data.user) {
+
             window.location.href =
                 data.user.role === "admin"
                     ? "/admin.html"
                     : "/menu.html";
+
         }
+
     })
+
     .catch(() => {});
