@@ -647,7 +647,23 @@ app.post("/api/login", asyncRoute(async (req, res) => {
     });
 }));
 
-app.post("/api/logout", (req,res) => req.session.destroy(() => res.json({message:"Logged out."})));
+
+app.post("/api/logout", (req, res) => {
+    req.session.destroy((err) => {
+        if (err) {
+            return res.status(500).json({
+                error: "Logout failed."
+            });
+        }
+
+        res.clearCookie("connect.sid");
+
+        res.json({
+            message: "Logged out successfully.",
+            redirect: "/login.html"
+        });
+    });
+});
 
 app.get("/api/categories", asyncRoute(async (req,res) => {
   const [rows] = await db.query("SELECT category_id,category_name,description FROM categories ORDER BY category_name");

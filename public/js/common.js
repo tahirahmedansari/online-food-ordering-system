@@ -1,4 +1,3 @@
-
 // ========================================
 // 1. CURRENCY FORMAT
 // ========================================
@@ -33,7 +32,7 @@ async function api(url, options = {}) {
     if (!response.ok) {
 
         if (response.status === 401) {
-            location.href = "/";
+            location.href = "/login.html";
         }
 
         throw new Error(
@@ -198,7 +197,7 @@ async function setupNav() {
                 method: "POST"
             });
 
-            location.href = "/";
+            location.href = "/login.html";
 
         } catch (error) {
 
