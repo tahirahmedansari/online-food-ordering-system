@@ -1112,10 +1112,24 @@ app.post("/api/verify-reset-otp", asyncRoute(async (req, res) => {
 // ================= RESET PASSWORD =================
 
 app.post("/api/reset-password", asyncRoute(async (req, res) => {
+
   const email = String(req.body.email || "").trim().toLowerCase();
   const otp = String(req.body.otp || "").trim();
-  const password = String(req.body.newPassword || "");
-  const confirmPassword = String(req.body.confirmPassword || "");
+
+  // Accept different frontend field names
+  const password = String(
+    req.body.newPassword ||
+    req.body.password ||
+    req.body.new_password ||
+    ""
+  );
+
+  const confirmPassword = String(
+    req.body.confirmPassword ||
+    req.body.confirm_password ||
+    req.body.confirmNewPassword ||
+    ""
+  );
 
   if (!email || !otp || !password || !confirmPassword) {
     return res.status(400).json({
@@ -1146,7 +1160,8 @@ app.post("/api/reset-password", asyncRoute(async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    const [rows] = await conn.query(
+    // Check OTP
+    const [otpRows] = await conn.query(
       `SELECT *,
         (expires_at > NOW()) AS is_valid
        FROM password_reset_otps
@@ -1155,17 +1170,17 @@ app.post("/api/reset-password", asyncRoute(async (req, res) => {
       [email]
     );
 
-    if (!rows.length) {
+    if (!otpRows.length) {
       await conn.rollback();
 
       return res.status(400).json({
-        error: "Please request a new OTP."
+        error: "OTP not found. Please request a new OTP."
       });
     }
 
-    const record = rows[0];
+    const record = otpRows[0];
 
-    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+    if (Number(record.attempts) >= OTP_MAX_ATTEMPTS) {
       await conn.query(
         "DELETE FROM password_reset_otps WHERE email = ?",
         [email]
@@ -1204,26 +1219,39 @@ app.post("/api/reset-password", asyncRoute(async (req, res) => {
       });
     }
 
+    // Find customer account
     const [users] = await conn.query(
-      "SELECT user_id FROM users WHERE email = ? AND role = 'customer'",
+      "SELECT user_id FROM users WHERE email = ? AND role = 'customer' LIMIT 1",
       [email]
     );
 
     if (!users.length) {
       await conn.rollback();
 
-      return res.status(400).json({
-        error: "Unable to reset password."
+      return res.status(404).json({
+        error: "Customer account not found."
       });
     }
 
+    // Hash new password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    await conn.query(
-      "UPDATE users SET password = ? WHERE email = ? AND role = 'customer'",
-      [hashedPassword, email]
+    // Update password using user_id
+    const [updateResult] = await conn.query(
+      "UPDATE users SET password = ? WHERE user_id = ?",
+      [hashedPassword, users[0].user_id]
     );
 
+    // Confirm that password was actually updated
+    if (updateResult.affectedRows !== 1) {
+      await conn.rollback();
+
+      return res.status(500).json({
+        error: "Password could not be updated. Please try again."
+      });
+    }
+
+    // Delete used OTP
     await conn.query(
       "DELETE FROM password_reset_otps WHERE email = ?",
       [email]
@@ -1231,12 +1259,17 @@ app.post("/api/reset-password", asyncRoute(async (req, res) => {
 
     await conn.commit();
 
-    res.json({
+    console.log("PASSWORD RESET SUCCESSFUL:", email);
+
+    return res.json({
+      success: true,
       message: "Password reset successfully. Please log in."
     });
 
   } catch (error) {
     await conn.rollback();
+    console.error("RESET PASSWORD ERROR:", error);
+
     throw error;
 
   } finally {

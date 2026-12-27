@@ -476,6 +476,7 @@ $("resend-otp").onclick = async () => {
 };
 
 
+
 // ========================================
 // 14. RESET PASSWORD
 // ========================================
@@ -485,35 +486,27 @@ $("resetForm").onsubmit = async e => {
     e.preventDefault();
 
     const newPassword = $("new-password").value;
-
-    const confirmPassword =
-        $("confirm-new-password").value;
+    const confirmPassword = $("confirm-new-password").value;
 
     if (newPassword.length < 8) {
-
         return authMessage(
             "Password must contain at least 8 characters.",
             true
         );
-
     }
 
     if (newPassword !== confirmPassword) {
-
         return authMessage(
             "Passwords do not match.",
             true
         );
-
     }
 
-    if (!verifiedOTP) {
-
+    if (!resetEmail || !verifiedOTP) {
         return authMessage(
             "Please verify your OTP first.",
             true
         );
-
     }
 
     authMessage("Updating your password...");
@@ -523,10 +516,9 @@ $("resetForm").onsubmit = async e => {
         const data = await send("/api/reset-password", {
 
             email: resetEmail,
-
             otp: verifiedOTP,
-
-            newPassword: newPassword
+            newPassword: newPassword,
+            confirmPassword: confirmPassword
 
         });
 
@@ -535,14 +527,12 @@ $("resetForm").onsubmit = async e => {
         );
 
         $("resetForm").reset();
-
         $("otpForm").reset();
 
         resetEmail = "";
         verifiedOTP = "";
 
         setTimeout(() => {
-
             showLogin();
 
             authMessage(
@@ -558,6 +548,7 @@ $("resetForm").onsubmit = async e => {
     }
 
 };
+
 
 
 // ========================================
