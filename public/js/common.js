@@ -32,8 +32,6 @@ async function api(url, options = {}) {
     });
 
 
-    // Handle JSON safely
-
     let data;
 
     try {
@@ -46,10 +44,6 @@ async function api(url, options = {}) {
 
     }
 
-
-    // Handle API errors.
-    // Do not automatically redirect guests from every 401 response.
-    // Individual pages will handle authentication when required.
 
     if (!response.ok) {
 
@@ -91,15 +85,10 @@ async function setupNav() {
 
     const navContainer = document.getElementById("app-nav");
 
-    // If page does not have navbar container, stop.
-
     if (!navContainer) {
         return null;
     }
 
-
-    // Get current session.
-    // Guests are allowed to access public pages.
 
     let user = null;
 
@@ -125,9 +114,6 @@ async function setupNav() {
 
     if (!user) {
 
-        // Guest can browse menu and cart.
-        // Login is required for orders and admin pages.
-
         const protectedPages = [
             "/orders.html",
             "/admin.html"
@@ -145,8 +131,6 @@ async function setupNav() {
 
         }
 
-
-        // Guest navigation
 
         navContainer.innerHTML = `
 
@@ -321,26 +305,124 @@ async function setupNav() {
 
 
     // ========================================
-    // 10. LOGOUT FUNCTION
+    // 10. LOGOUT CONFIRMATION
     // ========================================
 
-    document.getElementById("logout-btn").onclick = async () => {
+    const logoutButton = document.getElementById("logout-btn");
 
-        try {
+    logoutButton.onclick = () => {
 
-            await api("/api/logout", {
-                method: "POST"
-            });
+        // Prevent multiple popups
 
-            location.href = "/login.html";
-
-        } catch (error) {
-
-            console.error("Logout failed:", error);
-
-            alert(error.message);
-
+        if (document.getElementById("logout-modal")) {
+            return;
         }
+
+
+        const modal = document.createElement("div");
+
+        modal.id = "logout-modal";
+
+        modal.innerHTML = `
+
+            <div class="logout-overlay">
+
+                <div class="logout-modal-box">
+
+                    <div class="logout-icon">
+                        ↗
+                    </div>
+
+                    <h2>Ready to leave?</h2>
+
+                    <p>
+                        Are you sure you want to logout
+                        from your Forkly account?
+                    </p>
+
+                    <div class="logout-modal-actions">
+
+                        <button
+                            type="button"
+                            id="cancel-logout"
+                            class="cancel-logout-btn"
+                        >
+                            Cancel
+                        </button>
+
+                        <button
+                            type="button"
+                            id="confirm-logout"
+                            class="confirm-logout-btn"
+                        >
+                            Yes, Logout
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        `;
+
+
+        document.body.appendChild(modal);
+
+
+        // CANCEL LOGOUT
+
+        document.getElementById("cancel-logout").onclick = () => {
+
+            modal.remove();
+
+        };
+
+
+        // CONFIRM LOGOUT
+
+        document.getElementById("confirm-logout").onclick = async () => {
+
+            const confirmButton =
+                document.getElementById("confirm-logout");
+
+            confirmButton.disabled = true;
+
+            confirmButton.textContent = "Logging out...";
+
+
+            try {
+
+                await api("/api/logout", {
+                    method: "POST"
+                });
+
+                location.href = "/login.html";
+
+            } catch (error) {
+
+                console.error("Logout failed:", error);
+
+                alert(error.message);
+
+                modal.remove();
+
+            }
+
+        };
+
+
+        // CLOSE POPUP ON OUTSIDE CLICK
+
+        modal.querySelector(".logout-overlay").onclick = (event) => {
+
+            if (event.target === event.currentTarget) {
+
+                modal.remove();
+
+            }
+
+        };
 
     };
 

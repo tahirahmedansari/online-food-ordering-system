@@ -2508,3 +2508,113 @@ td select { padding: 7px; }
         min-height: 46px;
     }
 }
+
+/* ========================================
+   LOGOUT CONFIRMATION MODAL
+======================================== */
+
+.logout-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+    padding: 20px;
+    animation: logoutFade 0.2s ease;
+}
+
+.logout-modal-box {
+    background: #1c1b19;
+    border: 1px solid #393530;
+    border-radius: 18px;
+    padding: 32px;
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+    color: white;
+    animation: logoutPop 0.25s ease;
+}
+
+.logout-icon {
+    width: 58px;
+    height: 58px;
+    background: rgba(255, 120, 56, 0.15);
+    color: #ff7838;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    margin: 0 auto 20px;
+}
+
+.logout-modal-box h2 {
+    font-size: 23px;
+    margin-bottom: 10px;
+}
+
+.logout-modal-box p {
+    color: #aaa49e;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 25px;
+}
+
+.logout-modal-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.logout-modal-actions button {
+    flex: 1;
+    padding: 13px;
+    border-radius: 9px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.cancel-logout-btn {
+    background: #302e2b;
+    color: white;
+}
+
+.confirm-logout-btn {
+    background: #ff7838;
+    color: white;
+}
+
+.confirm-logout-btn:hover {
+    background: #e96529;
+}
+
+.confirm-logout-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@keyframes logoutFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes logoutPop {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (max-width: 450px) {
+    .logout-modal-box {
+        padding: 25px 20px;
+    }
+}

@@ -1,29 +1,40 @@
 
+// ========================================
+// 1. GLOBAL VARIABLES
+// ========================================
+
 const $ = id => document.getElementById(id);
 
 let resetEmail = "";
 let verifiedOTP = "";
 
+
 // ========================================
-// GUEST CART REDIRECT
+// 2. GUEST CART REDIRECT
 // ========================================
 
-// Only allow the cart redirect requested by guest checkout.
+// Only redirect to cart when login was requested
+// specifically from guest checkout.
+
 const requestedRedirect =
     new URLSearchParams(window.location.search).get("redirect");
 
-function getCustomerRedirect(serverRedirect = "/cart.html") {
 
+function getCustomerRedirect(serverRedirect) {
+
+    // Guest checkout request
     if (requestedRedirect === "/cart.html") {
         return "/cart.html";
     }
 
-    return serverRedirect || "/cart.html";
+    // Normal customer login
+    return "/menu.html";
+
 }
 
 
 // ========================================
-// SHOW MESSAGES
+// 3. SHOW MESSAGES
 // ========================================
 
 function authMessage(text, error = false) {
@@ -33,11 +44,12 @@ function authMessage(text, error = false) {
     $("auth-message").style.color = error
         ? "#ff8585"
         : "#ffad7d";
+
 }
 
 
 // ========================================
-// EMAIL VALIDATION
+// 4. EMAIL VALIDATION
 // ========================================
 
 function isValidEmail(email) {
@@ -62,11 +74,12 @@ function isValidEmail(email) {
     ];
 
     return allowedDomains.includes(domain);
+
 }
 
 
 // ========================================
-// VIEW SWITCHING
+// 5. VIEW SWITCHING
 // ========================================
 
 function hideAllViews() {
@@ -78,7 +91,9 @@ function hideAllViews() {
         "otp-view",
         "reset-view"
     ].forEach(id => {
+
         $(id).classList.add("hidden");
+
     });
 
 }
@@ -91,6 +106,7 @@ function showSignup() {
     $("signup-view").classList.remove("hidden");
 
     authMessage("");
+
 }
 
 
@@ -104,6 +120,7 @@ function showLogin() {
     verifiedOTP = "";
 
     authMessage("");
+
 }
 
 
@@ -117,11 +134,12 @@ function showForgotPassword() {
         $("login-email").value.trim();
 
     authMessage("");
+
 }
 
 
 // ========================================
-// VIEW BUTTONS
+// 6. VIEW BUTTONS
 // ========================================
 
 $("show-signup").onclick = showSignup;
@@ -135,7 +153,7 @@ $("back-to-login-2").onclick = showLogin;
 
 
 // ========================================
-// SHOW / HIDE PASSWORD
+// 7. SHOW / HIDE PASSWORD
 // ========================================
 
 document.querySelectorAll(".show-pass").forEach(button => {
@@ -158,7 +176,7 @@ document.querySelectorAll(".show-pass").forEach(button => {
 
 
 // ========================================
-// API REQUEST FUNCTION
+// 8. API REQUEST FUNCTION
 // ========================================
 
 async function send(url, data) {
@@ -188,11 +206,12 @@ async function send(url, data) {
     }
 
     return result;
+
 }
 
 
 // ========================================
-// LOGIN
+// 9. LOGIN
 // ========================================
 
 $("loginForm").onsubmit = async e => {
@@ -222,15 +241,21 @@ $("loginForm").onsubmit = async e => {
 
         });
 
-        // Admin always goes to admin dashboard.
+
+        // Admin goes to dashboard
+
         if (data.user && data.user.role === "admin") {
 
             window.location.href = "/admin.html";
 
             return;
+
         }
 
-        // Customer returns to cart after guest checkout.
+
+        // Customer goes to menu normally.
+        // Guest checkout customers return to cart.
+
         window.location.href =
             getCustomerRedirect(data.redirect);
 
@@ -244,7 +269,7 @@ $("loginForm").onsubmit = async e => {
 
 
 // ========================================
-// SIGNUP
+// 10. SIGNUP
 // ========================================
 
 $("signupForm").onsubmit = async e => {
@@ -292,7 +317,10 @@ $("signupForm").onsubmit = async e => {
 
         });
 
-        // Server merges guest cart during signup.
+
+        // New customers go to menu,
+        // except when completing guest checkout.
+
         window.location.href =
             getCustomerRedirect(data.redirect);
 
@@ -306,7 +334,7 @@ $("signupForm").onsubmit = async e => {
 
 
 // ========================================
-// FORGOT PASSWORD - SEND OTP
+// 11. FORGOT PASSWORD - SEND OTP
 // ========================================
 
 $("forgotForm").onsubmit = async e => {
@@ -355,7 +383,7 @@ $("forgotForm").onsubmit = async e => {
 
 
 // ========================================
-// VERIFY OTP
+// 12. VERIFY OTP
 // ========================================
 
 $("otpForm").onsubmit = async e => {
@@ -406,7 +434,7 @@ $("otpForm").onsubmit = async e => {
 
 
 // ========================================
-// RESEND OTP
+// 13. RESEND OTP
 // ========================================
 
 $("resend-otp").onclick = async () => {
@@ -449,7 +477,7 @@ $("resend-otp").onclick = async () => {
 
 
 // ========================================
-// RESET PASSWORD
+// 14. RESET PASSWORD
 // ========================================
 
 $("resetForm").onsubmit = async e => {
@@ -533,7 +561,7 @@ $("resetForm").onsubmit = async e => {
 
 
 // ========================================
-// CHECK EXISTING LOGIN SESSION
+// 15. CHECK EXISTING LOGIN SESSION
 // ========================================
 
 fetch("/api/me", {
@@ -546,14 +574,20 @@ fetch("/api/me", {
 
         if (data.user) {
 
+            // Admin goes to dashboard
+
             if (data.user.role === "admin") {
 
                 window.location.href = "/admin.html";
 
-            } else {
+            }
+
+            // Customer goes to menu normally
+
+            else {
 
                 window.location.href =
-                    getCustomerRedirect("/cart.html");
+                    getCustomerRedirect();
 
             }
 
