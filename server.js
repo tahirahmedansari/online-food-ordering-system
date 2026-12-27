@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 const express = require("express");
 const session = require("express-session");
@@ -205,7 +204,6 @@ const swaggerOptions = {
           }
         }
       },
-
       "/api/forgot-password": {
         post: {
           tags: ["Authentication"],
@@ -284,7 +282,6 @@ const swaggerOptions = {
           }
         }
       },
-
       "/api/logout": {
         post: {
           tags: ["Authentication"],
@@ -333,18 +330,14 @@ const swaggerOptions = {
       "/api/cart": {
         get: {
           tags: ["Cart"],
-          summary: "View customer shopping cart",
-          security: [{ sessionAuth: [] }],
+          summary: "View visitor or customer shopping cart",
           responses: {
-            200: { description: "Cart items and delivery fee" },
-            401: { description: "Login required" },
-            403: { description: "Customer access only" }
+            200: { description: "Cart items and delivery fee" }
           }
         },
         post: {
           tags: ["Cart"],
-          summary: "Add food item to cart",
-          security: [{ sessionAuth: [] }],
+          summary: "Add food item to visitor or customer cart",
           requestBody: {
             required: true,
             content: {
@@ -355,8 +348,7 @@ const swaggerOptions = {
           },
           responses: {
             200: { description: "Item added to cart" },
-            401: { description: "Login required" },
-            403: { description: "Customer access only" },
+            403: { description: "Admin access denied" },
             404: { description: "Food item unavailable" }
           }
         }
@@ -365,7 +357,6 @@ const swaggerOptions = {
         patch: {
           tags: ["Cart"],
           summary: "Update cart item quantity or remove it with quantity zero",
-          security: [{ sessionAuth: [] }],
           parameters: [
             {
               name: "id",
@@ -389,15 +380,12 @@ const swaggerOptions = {
           },
           responses: {
             200: { description: "Cart updated" },
-            401: { description: "Login required" },
-            403: { description: "Customer access only" },
-            404: { description: "Cart not found" }
+            404: { description: "Cart item not found" }
           }
         },
         delete: {
           tags: ["Cart"],
           summary: "Remove item from cart",
-          security: [{ sessionAuth: [] }],
           parameters: [
             {
               name: "id",
@@ -407,9 +395,7 @@ const swaggerOptions = {
             }
           ],
           responses: {
-            200: { description: "Item removed" },
-            401: { description: "Login required" },
-            403: { description: "Customer access only" }
+            200: { description: "Item removed" }
           }
         }
       },
@@ -615,81 +601,223 @@ app.use(session({
   secret: process.env.SESSION_SECRET || "forkly-development-secret",
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: "lax", maxAge: 1000 * 60 * 60 * 8 }
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 1000 * 60 * 60 * 8
+  }
 }));
 
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
-const asyncRoute = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
-const requireAuth = (req,res,next) => req.session.user ? next() : res.status(401).json({error:"Please log in first."});
-const requireAdmin = (req,res,next) => req.session.user?.role === "admin" ? next() : res.status(403).json({error:"Admin access only."});
-const requireCustomer = (req,res,next) => req.session.user?.role === "customer" ? next() : res.status(403).json({error:"Customer access only."});
+const asyncRoute = fn => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
+
+const requireAuth = (req, res, next) =>
+  req.session.user
+    ? next()
+    : res.status(401).json({ error: "Please log in first." });
+
+const requireAdmin = (req, res, next) =>
+  req.session.user?.role === "admin"
+    ? next()
+    : res.status(403).json({ error: "Admin access only." });
+
+const requireCustomer = (req, res, next) =>
+  req.session.user?.role === "customer"
+    ? next()
+    : res.status(403).json({ error: "Customer access only." });
+
+// ================= GUEST VISITOR MIDDLEWARE =================
+
+// Visitors and customers can use cart APIs.
+// Admins are not allowed to use customer cart APIs.
+const allowGuestOrCustomer = (req, res, next) => {
+  if (!req.session.user) return next();
+
+  if (req.session.user.role === "customer") return next();
+
+  return res.status(403).json({
+    error: "Customer access only."
+  });
+};
+
+// Store visitor cart inside their session.
+function getGuestCart(req) {
+  if (!Array.isArray(req.session.guestCart)) {
+    req.session.guestCart = [];
+  }
+
+  return req.session.guestCart;
+}
+
+// ================= CART DATABASE FUNCTION =================
+
+async function getOrCreateCart(userId, conn = db) {
+  const [carts] = await conn.query(
+    "SELECT cart_id FROM cart WHERE user_id=? ORDER BY cart_id DESC LIMIT 1",
+    [userId]
+  );
+
+  if (carts.length) return carts[0].cart_id;
+
+  const [r] = await conn.query(
+    "INSERT INTO cart (user_id) VALUES (?)",
+    [userId]
+  );
+
+  return r.insertId;
+}
+
+// Merge visitor cart into customer's database cart.
+async function mergeGuestCart(req) {
+  const guestCart = req.session.guestCart || [];
+
+  if (!guestCart.length) return;
+
+  if (!req.session.user || req.session.user.role !== "customer") {
+    return;
+  }
+
+  const cartId = await getOrCreateCart(req.session.user.id);
+
+  for (const item of guestCart) {
+    const itemId = Number(item.item_id);
+    const quantity = Math.max(1, Number(item.quantity) || 1);
+
+    const [food] = await db.query(
+      "SELECT item_id FROM menu_items WHERE item_id=? AND availability=1",
+      [itemId]
+    );
+
+    if (!food.length) continue;
+
+    const [existing] = await db.query(
+      "SELECT cart_item_id FROM cart_items WHERE cart_id=? AND item_id=?",
+      [cartId, itemId]
+    );
+
+    if (existing.length) {
+      await db.query(
+        "UPDATE cart_items SET quantity=quantity+? WHERE cart_item_id=?",
+        [quantity, existing[0].cart_item_id]
+      );
+    } else {
+      await db.query(
+        "INSERT INTO cart_items (cart_id,item_id,quantity) VALUES (?,?,?)",
+        [cartId, itemId, quantity]
+      );
+    }
+  }
+
+  // Clear visitor cart after merging.
+  req.session.guestCart = [];
+}
 
 async function ensureAdmin() {
   const email = process.env.ADMIN_EMAIL || "admin@forkly.com";
   const password = process.env.ADMIN_PASSWORD || "Admin@12345";
   const name = process.env.ADMIN_NAME || "Forkly Admin";
-  const [rows] = await db.query("SELECT user_id FROM users WHERE email = ?", [email]);
+
+  const [rows] = await db.query(
+    "SELECT user_id FROM users WHERE email = ?",
+    [email]
+  );
 
   if (!rows.length) {
     const hash = await bcrypt.hash(password, 10);
+
     await db.query(
       "INSERT INTO users (full_name,email,password,phone,address,role) VALUES (?,?,?,?,?,?)",
-      [name,email,hash,"03000000000","Forkly Restaurant","admin"]
+      [name, email, hash, "03000000000", "Forkly Restaurant", "admin"]
     );
+
     console.log(`Default admin created: ${email}`);
   } else {
-    await db.query("UPDATE users SET role='admin' WHERE email=?", [email]);
+    await db.query(
+      "UPDATE users SET role='admin' WHERE email=?",
+      [email]
+    );
   }
 }
 
 // ================= HEALTH =================
 
-app.get("/api/health", asyncRoute(async (req,res) => {
+app.get("/api/health", asyncRoute(async (req, res) => {
   await db.query("SELECT 1");
-  res.json({ok:true,database:process.env.DB_NAME || "food_ordering"});
+
+  res.json({
+    ok: true,
+    database: process.env.DB_NAME || "food_ordering"
+  });
 }));
 
-app.get("/api/me", (req,res) => res.json({user:req.session.user || null}));
+app.get("/api/me", (req, res) => {
+  res.json({
+    user: req.session.user || null
+  });
+});
 
 // ================= SIGNUP =================
 
-app.post("/api/signup", asyncRoute(async (req,res) => {
-  const {full_name,email,password,phone,address} = req.body;
+app.post("/api/signup", asyncRoute(async (req, res) => {
+  const { full_name, email, password, phone, address } = req.body;
 
-  if (!full_name || !email || !password || !phone || !address)
-    return res.status(400).json({error:"Please fill all fields."});
+  if (!full_name || !email || !password || !phone || !address) {
+    return res.status(400).json({
+      error: "Please fill all fields."
+    });
+  }
 
-  if (password.length < 8)
-    return res.status(400).json({error:"Password must contain at least 8 characters."});
+  if (password.length < 8) {
+    return res.status(400).json({
+      error: "Password must contain at least 8 characters."
+    });
+  }
 
   const [existing] = await db.query(
     "SELECT user_id FROM users WHERE email = ?",
     [email.trim().toLowerCase()]
   );
 
-  if (existing.length)
-    return res.status(409).json({error:"This email is already registered."});
+  if (existing.length) {
+    return res.status(409).json({
+      error: "This email is already registered."
+    });
+  }
 
-  const hash = await bcrypt.hash(password,10);
+  const hash = await bcrypt.hash(password, 10);
 
   const [result] = await db.query(
     "INSERT INTO users (full_name,email,password,phone,address,role) VALUES (?,?,?,?,?,'customer')",
-    [full_name.trim(),email.trim().toLowerCase(),hash,phone.trim(),address.trim()]
+    [
+      full_name.trim(),
+      email.trim().toLowerCase(),
+      hash,
+      phone.trim(),
+      address.trim()
+    ]
   );
 
   req.session.user = {
-    id:result.insertId,
-    name:full_name.trim(),
-    email:email.trim().toLowerCase(),
-    role:"customer",
+    id: result.insertId,
+    name: full_name.trim(),
+    email: email.trim().toLowerCase(),
+    role: "customer",
     phone,
     address
   };
 
-  res.json({message:"Account created successfully.",user:req.session.user});
+  // Move visitor cart into the new customer's database cart.
+  await mergeGuestCart(req);
+
+  res.json({
+    message: "Account created successfully.",
+    user: req.session.user,
+    redirect: "/cart.html"
+  });
 }));
 
 // ================= LOGIN =================
@@ -733,10 +861,15 @@ app.post("/api/login", asyncRoute(async (req, res) => {
     address: user.address
   };
 
+  // Only customers receive the visitor cart.
+  if (user.role === "customer") {
+    await mergeGuestCart(req);
+  }
+
   res.json({
     message: "Login successful!",
     user: req.session.user,
-    redirect: user.role === "admin" ? "/admin.html" : "/menu.html"
+    redirect: user.role === "admin" ? "/admin.html" : "/cart.html"
   });
 }));
 
@@ -756,12 +889,11 @@ app.post("/api/forgot-password", asyncRoute(async (req, res) => {
     [email]
   );
 
-  // Do not reveal whether an email is registered.
   const genericMessage =
     "If a customer account exists with this email, an OTP will be sent.";
 
   if (!users.length) {
-    return res.json({message:genericMessage});
+    return res.json({ message: genericMessage });
   }
 
   const [existing] = await db.query(
@@ -780,7 +912,6 @@ app.post("/api/forgot-password", asyncRoute(async (req, res) => {
   const otp = crypto.randomInt(100000, 1000000).toString();
   const otpHash = hashOTP(otp);
 
-  // Save OTP with a five-minute expiry.
   await db.query(
     `INSERT INTO password_reset_otps
     (email, otp_hash, expires_at, attempts, last_sent_at)
@@ -816,10 +947,11 @@ app.post("/api/forgot-password", asyncRoute(async (req, res) => {
       "DELETE FROM password_reset_otps WHERE email = ?",
       [email]
     );
+
     throw error;
   }
 
-  res.json({message:genericMessage});
+  res.json({ message: genericMessage });
 }));
 
 // ================= VERIFY RESET OTP =================
@@ -1044,210 +1176,393 @@ app.post("/api/logout", (req, res) => {
 
 // ================= MENU APIs =================
 
-app.get("/api/categories", asyncRoute(async (req,res) => {
+// Public API: visitors can browse categories.
+app.get("/api/categories", asyncRoute(async (req, res) => {
   const [rows] = await db.query(
     "SELECT category_id,category_name,description FROM categories ORDER BY category_name"
   );
+
   res.json(rows);
 }));
 
-app.get("/api/menu", asyncRoute(async (req,res) => {
+// Public API: visitors can browse available food.
+app.get("/api/menu", asyncRoute(async (req, res) => {
   const [rows] = await db.query(`
     SELECT m.item_id,m.category_id,m.item_name,m.description,m.price,m.image,m.availability,
            c.category_name
-    FROM menu_items m LEFT JOIN categories c ON c.category_id=m.category_id
-    WHERE m.availability = 1 ORDER BY m.item_id DESC`);
+    FROM menu_items m
+    LEFT JOIN categories c ON c.category_id=m.category_id
+    WHERE m.availability = 1
+    ORDER BY m.item_id DESC
+  `);
+
   res.json(rows);
 }));
 
-app.get("/api/menu/:id", asyncRoute(async (req,res) => {
+// Public API: visitors can view food details.
+app.get("/api/menu/:id", asyncRoute(async (req, res) => {
   const [rows] = await db.query(`
     SELECT m.item_id,m.category_id,m.item_name,m.description,m.price,m.image,m.availability,
            c.category_name
-    FROM menu_items m LEFT JOIN categories c ON c.category_id=m.category_id
-    WHERE m.item_id=? AND m.availability=1`,[req.params.id]);
+    FROM menu_items m
+    LEFT JOIN categories c ON c.category_id=m.category_id
+    WHERE m.item_id=? AND m.availability=1
+  `, [req.params.id]);
 
-  if (!rows.length)
-    return res.status(404).json({error:"Food item not found."});
+  if (!rows.length) {
+    return res.status(404).json({
+      error: "Food item not found."
+    });
+  }
 
   res.json(rows[0]);
 }));
 
 // ================= CART APIs =================
 
-async function getOrCreateCart(userId, conn=db) {
-  const [carts] = await conn.query(
-    "SELECT cart_id FROM cart WHERE user_id=? ORDER BY cart_id DESC LIMIT 1",
-    [userId]
-  );
+// GET CART: visitor session cart OR customer database cart.
+app.get("/api/cart", allowGuestOrCustomer, asyncRoute(async (req, res) => {
 
-  if (carts.length) return carts[0].cart_id;
+  // Visitor cart
+  if (!req.session.user) {
+    const guestCart = getGuestCart(req);
 
-  const [r] = await conn.query(
-    "INSERT INTO cart (user_id) VALUES (?)",
-    [userId]
-  );
+    if (!guestCart.length) {
+      return res.json({
+        items: [],
+        deliveryFee: DELIVERY_FEE,
+        guest: true
+      });
+    }
 
-  return r.insertId;
-}
+    const itemIds = guestCart.map(item => Number(item.item_id));
+    const placeholders = itemIds.map(() => "?").join(",");
 
-app.get("/api/cart", requireAuth, requireCustomer, asyncRoute(async (req,res) => {
+    const [foods] = await db.query(
+      `SELECT item_id,item_name,price,image
+       FROM menu_items
+       WHERE availability=1 AND item_id IN (${placeholders})`,
+      itemIds
+    );
+
+    const items = guestCart.map(item => {
+      const food = foods.find(
+        f => Number(f.item_id) === Number(item.item_id)
+      );
+
+      if (!food) return null;
+
+      const quantity = Number(item.quantity);
+
+      return {
+        cart_item_id: food.item_id,
+        item_id: food.item_id,
+        item_name: food.item_name,
+        price: food.price,
+        image: food.image,
+        quantity,
+        line_total: Number(food.price) * quantity
+      };
+    }).filter(Boolean);
+
+    return res.json({
+      items,
+      deliveryFee: DELIVERY_FEE,
+      guest: true
+    });
+  }
+
+  // Customer database cart
   const cartId = await getOrCreateCart(req.session.user.id);
 
   const [items] = await db.query(`
     SELECT ci.cart_item_id,ci.quantity,m.item_id,m.item_name,m.price,m.image,
            (ci.quantity*m.price) AS line_total
-    FROM cart_items ci JOIN menu_items m ON m.item_id=ci.item_id
-    WHERE ci.cart_id=? ORDER BY ci.cart_item_id DESC`,[cartId]);
+    FROM cart_items ci
+    JOIN menu_items m ON m.item_id=ci.item_id
+    WHERE ci.cart_id=?
+    ORDER BY ci.cart_item_id DESC
+  `, [cartId]);
 
-  res.json({items,deliveryFee:DELIVERY_FEE});
+  res.json({
+    items,
+    deliveryFee: DELIVERY_FEE,
+    guest: false
+  });
 }));
 
-app.post("/api/cart", requireAuth, requireCustomer, asyncRoute(async (req,res) => {
-  const itemId=Number(req.body.item_id);
-  const quantity=Math.max(1,Number(req.body.quantity)||1);
+// ADD TO CART: visitor session cart OR customer database cart.
+app.post("/api/cart", allowGuestOrCustomer, asyncRoute(async (req, res) => {
+  const itemId = Number(req.body.item_id);
+  const quantity = Math.max(1, Number(req.body.quantity) || 1);
 
-  const [food]=await db.query(
+  if (!Number.isInteger(itemId) || itemId <= 0) {
+    return res.status(400).json({
+      error: "Invalid food item."
+    });
+  }
+
+  const [food] = await db.query(
     "SELECT item_id FROM menu_items WHERE item_id=? AND availability=1",
     [itemId]
   );
 
-  if (!food.length)
-    return res.status(404).json({error:"This food is unavailable."});
+  if (!food.length) {
+    return res.status(404).json({
+      error: "This food is unavailable."
+    });
+  }
 
-  const cartId=await getOrCreateCart(req.session.user.id);
+  // Visitor cart
+  if (!req.session.user) {
+    const guestCart = getGuestCart(req);
 
-  const [found]=await db.query(
+    const existing = guestCart.find(
+      item => Number(item.item_id) === itemId
+    );
+
+    if (existing) {
+      existing.quantity += quantity;
+    } else {
+      guestCart.push({
+        item_id: itemId,
+        quantity
+      });
+    }
+
+    return res.json({
+      message: "Added to visitor cart.",
+      guest: true
+    });
+  }
+
+  // Customer database cart
+  const cartId = await getOrCreateCart(req.session.user.id);
+
+  const [found] = await db.query(
     "SELECT cart_item_id,quantity FROM cart_items WHERE cart_id=? AND item_id=?",
-    [cartId,itemId]
+    [cartId, itemId]
   );
 
-  if(found.length)
+  if (found.length) {
     await db.query(
       "UPDATE cart_items SET quantity=quantity+? WHERE cart_item_id=?",
-      [quantity,found[0].cart_item_id]
+      [quantity, found[0].cart_item_id]
     );
-  else
+  } else {
     await db.query(
       "INSERT INTO cart_items (cart_id,item_id,quantity) VALUES (?,?,?)",
-      [cartId,itemId,quantity]
+      [cartId, itemId, quantity]
     );
+  }
 
-  res.json({message:"Added to cart."});
+  res.json({
+    message: "Added to cart.",
+    guest: false
+  });
 }));
 
-app.patch("/api/cart/:id", requireAuth, requireCustomer, asyncRoute(async (req,res) => {
-  const quantity=Number(req.body.quantity);
+// UPDATE CART ITEM
+app.patch("/api/cart/:id", allowGuestOrCustomer, asyncRoute(async (req, res) => {
+  const itemId = Number(req.params.id);
+  const quantity = Number(req.body.quantity);
 
-  const [cart]=await db.query(
+  if (!Number.isInteger(itemId) || itemId <= 0 || !Number.isInteger(quantity)) {
+    return res.status(400).json({
+      error: "Invalid cart item or quantity."
+    });
+  }
+
+  // Visitor cart
+  if (!req.session.user) {
+    const guestCart = getGuestCart(req);
+
+    const index = guestCart.findIndex(
+      item => Number(item.item_id) === itemId
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        error: "Cart item not found."
+      });
+    }
+
+    if (quantity <= 0) {
+      guestCart.splice(index, 1);
+    } else {
+      guestCart[index].quantity = quantity;
+    }
+
+    return res.json({
+      message: "Visitor cart updated.",
+      guest: true
+    });
+  }
+
+  // Customer database cart
+  const [cart] = await db.query(
     "SELECT cart_id FROM cart WHERE user_id=? ORDER BY cart_id DESC LIMIT 1",
     [req.session.user.id]
   );
 
-  if(!cart.length)
-    return res.status(404).json({error:"Cart not found."});
+  if (!cart.length) {
+    return res.status(404).json({
+      error: "Cart not found."
+    });
+  }
 
-  if(quantity<=0)
+  if (quantity <= 0) {
     await db.query(
       "DELETE FROM cart_items WHERE cart_item_id=? AND cart_id=?",
-      [req.params.id,cart[0].cart_id]
+      [itemId, cart[0].cart_id]
     );
-  else
+  } else {
     await db.query(
       "UPDATE cart_items SET quantity=? WHERE cart_item_id=? AND cart_id=?",
-      [quantity,req.params.id,cart[0].cart_id]
+      [quantity, itemId, cart[0].cart_id]
     );
+  }
 
-  res.json({message:"Cart updated."});
+  res.json({
+    message: "Cart updated.",
+    guest: false
+  });
 }));
 
-app.delete("/api/cart/:id", requireAuth, requireCustomer, asyncRoute(async (req,res) => {
-  const [cart]=await db.query(
+// REMOVE CART ITEM
+app.delete("/api/cart/:id", allowGuestOrCustomer, asyncRoute(async (req, res) => {
+  const itemId = Number(req.params.id);
+
+  // Visitor cart
+  if (!req.session.user) {
+    const guestCart = getGuestCart(req);
+
+    req.session.guestCart = guestCart.filter(
+      item => Number(item.item_id) !== itemId
+    );
+
+    return res.json({
+      message: "Item removed from visitor cart.",
+      guest: true
+    });
+  }
+
+  // Customer database cart
+  const [cart] = await db.query(
     "SELECT cart_id FROM cart WHERE user_id=? ORDER BY cart_id DESC LIMIT 1",
     [req.session.user.id]
   );
 
-  if(cart.length)
+  if (cart.length) {
     await db.query(
       "DELETE FROM cart_items WHERE cart_item_id=? AND cart_id=?",
-      [req.params.id,cart[0].cart_id]
+      [itemId, cart[0].cart_id]
     );
+  }
 
-  res.json({message:"Item removed."});
+  res.json({
+    message: "Item removed.",
+    guest: false
+  });
 }));
 
 // ================= ORDER APIs =================
 
-app.post("/api/orders", requireAuth, requireCustomer, asyncRoute(async (req,res) => {
-  const address=(req.body.delivery_address || req.session.user.address || "").trim();
+// Orders remain protected: visitors must log in before ordering.
+app.post("/api/orders", requireAuth, requireCustomer, asyncRoute(async (req, res) => {
+  const address = (req.body.delivery_address || req.session.user.address || "").trim();
 
-  if(!address)
-    return res.status(400).json({error:"Delivery address is required."});
+  if (!address) {
+    return res.status(400).json({
+      error: "Delivery address is required."
+    });
+  }
 
-  const conn=await db.getConnection();
+  const conn = await db.getConnection();
 
   try {
     await conn.beginTransaction();
 
-    const cartId=await getOrCreateCart(req.session.user.id,conn);
+    const cartId = await getOrCreateCart(req.session.user.id, conn);
 
-    const [items]=await conn.query(`
+    const [items] = await conn.query(`
       SELECT ci.item_id,ci.quantity,m.price,m.availability
-      FROM cart_items ci JOIN menu_items m ON m.item_id=ci.item_id
-      WHERE ci.cart_id=? FOR UPDATE`,[cartId]);
+      FROM cart_items ci
+      JOIN menu_items m ON m.item_id=ci.item_id
+      WHERE ci.cart_id=? FOR UPDATE
+    `, [cartId]);
 
-    if(!items.length) {
+    if (!items.length) {
       await conn.rollback();
-      return res.status(400).json({error:"Your cart is empty."});
+
+      return res.status(400).json({
+        error: "Your cart is empty."
+      });
     }
 
-    if(items.some(x=>!x.availability)) {
+    if (items.some(x => !x.availability)) {
       await conn.rollback();
-      return res.status(400).json({error:"One or more items are unavailable. Refresh your cart."});
+
+      return res.status(400).json({
+        error: "One or more items are unavailable. Refresh your cart."
+      });
     }
 
-    const subtotal=items.reduce((sum,x)=>sum+Number(x.price)*x.quantity,0);
-    const total=subtotal+DELIVERY_FEE;
-
-    const [order]=await conn.query(
-      "INSERT INTO orders (user_id,total_amount,delivery_address,payment_method,order_status) VALUES (?,?,?,'Cash on Delivery','Pending')",
-      [req.session.user.id,total,address]
+    const subtotal = items.reduce(
+      (sum, x) => sum + Number(x.price) * x.quantity,
+      0
     );
 
-    for(const item of items) {
+    const total = subtotal + DELIVERY_FEE;
+
+    const [order] = await conn.query(
+      "INSERT INTO orders (user_id,total_amount,delivery_address,payment_method,order_status) VALUES (?,?,?,'Cash on Delivery','Pending')",
+      [req.session.user.id, total, address]
+    );
+
+    for (const item of items) {
       await conn.query(
         "INSERT INTO order_items (order_id,item_id,quantity,price) VALUES (?,?,?,?)",
-        [order.insertId,item.item_id,item.quantity,item.price]
+        [order.insertId, item.item_id, item.quantity, item.price]
       );
     }
 
-    await conn.query("DELETE FROM cart_items WHERE cart_id=?",[cartId]);
+    await conn.query(
+      "DELETE FROM cart_items WHERE cart_id=?",
+      [cartId]
+    );
 
     await conn.commit();
 
-    res.json({message:"Order placed successfully.",orderId:order.insertId});
+    res.json({
+      message: "Order placed successfully.",
+      orderId: order.insertId
+    });
 
-  } catch(e) {
+  } catch (e) {
     await conn.rollback();
     throw e;
+
   } finally {
     conn.release();
   }
 }));
 
-app.get("/api/orders", requireAuth, requireCustomer, asyncRoute(async (req,res) => {
-  const [orders]=await db.query(
+app.get("/api/orders", requireAuth, requireCustomer, asyncRoute(async (req, res) => {
+  const [orders] = await db.query(
     "SELECT * FROM orders WHERE user_id=? ORDER BY order_date DESC,order_id DESC",
     [req.session.user.id]
   );
 
-  for(const o of orders) {
-    const [items]=await db.query(`
+  for (const o of orders) {
+    const [items] = await db.query(`
       SELECT oi.quantity,oi.price,m.item_name,m.image
-      FROM order_items oi JOIN menu_items m ON m.item_id=oi.item_id
-      WHERE oi.order_id=?`,[o.order_id]);
+      FROM order_items oi
+      JOIN menu_items m ON m.item_id=oi.item_id
+      WHERE oi.order_id=?
+    `, [o.order_id]);
 
-    o.items=items;
+    o.items = items;
   }
 
   res.json(orders);
@@ -1300,147 +1615,208 @@ app.post("/api/admin/create-admin", requireAuth, requireAdmin, asyncRoute(async 
 
 // ================= ADMIN APIs =================
 
-app.get("/api/admin/summary",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
-  const [[orders]]=await db.query("SELECT COUNT(*) AS count FROM orders");
-  const [[customers]]=await db.query("SELECT COUNT(*) AS count FROM users WHERE role='customer'");
-  const [[foods]]=await db.query("SELECT COUNT(*) AS count FROM menu_items");
-  const [[revenue]]=await db.query("SELECT COALESCE(SUM(total_amount),0) AS total FROM orders WHERE order_status <> 'Cancelled'");
+app.get("/api/admin/summary", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+  const [[orders]] = await db.query(
+    "SELECT COUNT(*) AS count FROM orders"
+  );
+
+  const [[customers]] = await db.query(
+    "SELECT COUNT(*) AS count FROM users WHERE role='customer'"
+  );
+
+  const [[foods]] = await db.query(
+    "SELECT COUNT(*) AS count FROM menu_items"
+  );
+
+  const [[revenue]] = await db.query(
+    "SELECT COALESCE(SUM(total_amount),0) AS total FROM orders WHERE order_status <> 'Cancelled'"
+  );
 
   res.json({
-    orders:orders.count,
-    customers:customers.count,
-    foods:foods.count,
-    revenue:Number(revenue.total)
+    orders: orders.count,
+    customers: customers.count,
+    foods: foods.count,
+    revenue: Number(revenue.total)
   });
 }));
 
-app.get("/api/admin/orders",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
-  const [rows]=await db.query(`
+app.get("/api/admin/orders", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+  const [rows] = await db.query(`
     SELECT o.order_id,o.total_amount,o.delivery_address,o.payment_method,o.order_status,o.order_date,
            u.full_name,u.phone,u.email
-    FROM orders o JOIN users u ON u.user_id=o.user_id
-    ORDER BY o.order_date DESC,o.order_id DESC`);
+    FROM orders o
+    JOIN users u ON u.user_id=o.user_id
+    ORDER BY o.order_date DESC,o.order_id DESC
+  `);
 
-  for(const o of rows) {
-    const [items]=await db.query(`
+  for (const o of rows) {
+    const [items] = await db.query(`
       SELECT oi.quantity,oi.price,m.item_name
-      FROM order_items oi JOIN menu_items m ON m.item_id=oi.item_id
-      WHERE oi.order_id=?`,[o.order_id]);
+      FROM order_items oi
+      JOIN menu_items m ON m.item_id=oi.item_id
+      WHERE oi.order_id=?
+    `, [o.order_id]);
 
-    o.items=items;
+    o.items = items;
   }
 
   res.json(rows);
 }));
 
-app.patch("/api/admin/orders/:id",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
-  const allowed=["Pending","Preparing","Out for Delivery","Delivered","Cancelled"];
+app.patch("/api/admin/orders/:id", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+  const allowed = [
+    "Pending",
+    "Preparing",
+    "Out for Delivery",
+    "Delivered",
+    "Cancelled"
+  ];
 
-  if(!allowed.includes(req.body.status))
-    return res.status(400).json({error:"Invalid order status."});
+  if (!allowed.includes(req.body.status)) {
+    return res.status(400).json({
+      error: "Invalid order status."
+    });
+  }
 
-  const [r]=await db.query(
+  const [r] = await db.query(
     "UPDATE orders SET order_status=? WHERE order_id=?",
-    [req.body.status,req.params.id]
+    [req.body.status, req.params.id]
   );
 
-  if(!r.affectedRows)
-    return res.status(404).json({error:"Order not found."});
+  if (!r.affectedRows) {
+    return res.status(404).json({
+      error: "Order not found."
+    });
+  }
 
-  res.json({message:"Order status updated."});
+  res.json({
+    message: "Order status updated."
+  });
 }));
 
-app.get("/api/admin/menu",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
-  const [rows]=await db.query(`
+app.get("/api/admin/menu", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+  const [rows] = await db.query(`
     SELECT m.*,c.category_name
     FROM menu_items m
     LEFT JOIN categories c ON c.category_id=m.category_id
-    ORDER BY m.item_id DESC`);
+    ORDER BY m.item_id DESC
+  `);
 
   res.json(rows);
 }));
 
-app.post("/api/admin/menu",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
-  const {category_id,item_name,description,price,image}=req.body;
+app.post("/api/admin/menu", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+  const { category_id, item_name, description, price, image } = req.body;
 
-  if(!category_id||!item_name||!price)
-    return res.status(400).json({error:"Category, food name and price are required."});
+  if (!category_id || !item_name || !price) {
+    return res.status(400).json({
+      error: "Category, food name and price are required."
+    });
+  }
 
-  const [r]=await db.query(
+  const [r] = await db.query(
     "INSERT INTO menu_items (category_id,item_name,description,price,image,availability) VALUES (?,?,?,?,?,1)",
-    [category_id,item_name,description||"",Number(price),image||""]
+    [category_id, item_name, description || "", Number(price), image || ""]
   );
 
-  res.json({message:"Food item added.",itemId:r.insertId});
+  res.json({
+    message: "Food item added.",
+    itemId: r.insertId
+  });
 }));
 
-app.put("/api/admin/menu/:id",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
-  const {category_id,item_name,description,price,image,availability}=req.body;
+app.put("/api/admin/menu/:id", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+  const { category_id, item_name, description, price, image, availability } = req.body;
 
   await db.query(
     "UPDATE menu_items SET category_id=?,item_name=?,description=?,price=?,image=?,availability=? WHERE item_id=?",
-    [category_id,item_name,description||"",Number(price),image||"",availability?1:0,req.params.id]
+    [
+      category_id,
+      item_name,
+      description || "",
+      Number(price),
+      image || "",
+      availability ? 1 : 0,
+      req.params.id
+    ]
   );
 
-  res.json({message:"Food item updated."});
+  res.json({
+    message: "Food item updated."
+  });
 }));
 
-app.delete("/api/admin/menu/:id",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
+app.delete("/api/admin/menu/:id", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   // Keep historical order records intact; mark item unavailable instead of deleting.
   await db.query(
     "UPDATE menu_items SET availability=0 WHERE item_id=?",
     [req.params.id]
   );
 
-  res.json({message:"Food item marked unavailable."});
+  res.json({
+    message: "Food item marked unavailable."
+  });
 }));
 
-app.post("/api/admin/categories",requireAuth,requireAdmin,asyncRoute(async(req,res)=>{
-  const {category_name,description}=req.body;
+app.post("/api/admin/categories", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+  const { category_name, description } = req.body;
 
-  if(!category_name)
-    return res.status(400).json({error:"Category name is required."});
+  if (!category_name) {
+    return res.status(400).json({
+      error: "Category name is required."
+    });
+  }
 
-  const [r]=await db.query(
+  const [r] = await db.query(
     "INSERT INTO categories (category_name,description) VALUES (?,?)",
-    [category_name,description||""]
+    [category_name, description || ""]
   );
 
-  res.json({message:"Category added.",categoryId:r.insertId});
+  res.json({
+    message: "Category added.",
+    categoryId: r.insertId
+  });
 }));
 
 // ================= ERROR HANDLER =================
 
-app.use("/api",(err,req,res,next)=>{
+app.use("/api", (err, req, res, next) => {
   console.error(err);
 
   res.status(500).json({
-    error:err.code==="ER_NO_SUCH_TABLE"||err.code==="ER_BAD_FIELD_ERROR"
-      ? "Database table/column mismatch. Check that your existing tables use the Forkly schema."
-      : "Server error: "+err.message
+    error:
+      err.code === "ER_NO_SUCH_TABLE" || err.code === "ER_BAD_FIELD_ERROR"
+        ? "Database table/column mismatch. Check that your existing tables use the Forkly schema."
+        : "Server error: " + err.message
   });
 });
 
-app.get("/",(req,res)=>{
-  res.sendFile(path.join(__dirname,"public","index.html"));
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
 // ================= START SERVER =================
 
-(async()=>{
+(async () => {
   try {
     await db.query("SELECT 1");
 
-    console.log("MySQL connected to database:",process.env.DB_NAME || "food_ordering");
+    console.log(
+      "MySQL connected to database:",
+      process.env.DB_NAME || "food_ordering"
+    );
 
     await ensureAdmin();
 
-    app.listen(PORT,()=>{
+    app.listen(PORT, () => {
       console.log(`Forkly is running at http://localhost:${PORT}`);
     });
 
-  } catch(err) {
-    console.error("Could not start Forkly. Check MySQL service, database name and credentials.");
+  } catch (err) {
+    console.error(
+      "Could not start Forkly. Check MySQL service, database name and credentials."
+    );
+
     console.error(err.message);
     process.exit(1);
   }

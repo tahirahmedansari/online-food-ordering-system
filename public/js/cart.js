@@ -54,7 +54,6 @@ async function renderCart() {
 
     const root = document.getElementById("cart-content");
 
-
     // ========================================
     // 4. EMPTY CART
     // ========================================
@@ -76,7 +75,7 @@ async function renderCart() {
 
 
     // ========================================
-    // 5. DISPLAY CART ITEMS & ORDER SUMMARY
+    // 5. CART ITEMS & ORDER SUMMARY
     // ========================================
 
     root.innerHTML = `
@@ -148,31 +147,19 @@ async function renderCart() {
             <h3>Order summary</h3>
 
             <div class="summary-line">
-
                 <span>Subtotal</span>
-
                 <b>${money(subtotal)}</b>
-
             </div>
-
 
             <div class="summary-line">
-
                 <span>Delivery</span>
-
                 <b>${money(fee)}</b>
-
             </div>
-
 
             <div class="summary-line summary-total">
-
                 <span>Total</span>
-
                 <b>${money(subtotal + fee)}</b>
-
             </div>
-
 
             <label class="muted">
                 Delivery address
@@ -185,11 +172,20 @@ async function renderCart() {
                 placeholder="Enter delivery address"
             ></textarea>
 
-
             <p class="muted">
                 Payment method: Cash on Delivery
             </p>
 
+            ${
+                cartData.guest
+                ? `
+                    <p class="muted">
+                        You are shopping as a guest.
+                        Login or create an account to place your order.
+                    </p>
+                `
+                : ""
+            }
 
             <button
                 id="place-order"
@@ -197,7 +193,6 @@ async function renderCart() {
             >
                 Place order →
             </button>
-
 
             <div
                 id="cart-message"
@@ -222,7 +217,8 @@ async function renderCart() {
             );
 
             const newQuantity =
-                item.quantity + Number(button.dataset.change);
+                Number(item.quantity) +
+                Number(button.dataset.change);
 
             try {
 
@@ -230,7 +226,6 @@ async function renderCart() {
                     "/api/cart/" + button.dataset.id,
                     {
                         method: "PATCH",
-
                         body: JSON.stringify({
                             quantity: newQuantity
                         })
@@ -283,12 +278,51 @@ async function renderCart() {
 
 
     // ========================================
-    // 8. PLACE ORDER
+    // 8. PLACE ORDER / GUEST REDIRECT
     // ========================================
 
     document.getElementById("place-order").onclick = async () => {
 
         const button = document.getElementById("place-order");
+
+        const message = document.getElementById("cart-message");
+
+        // Check login status
+        let user = null;
+
+        try {
+
+            const me = await api("/api/me");
+
+            user = me.user;
+
+        } catch (error) {
+
+            message.textContent = error.message;
+            return;
+
+        }
+
+
+        // Guest must login or signup first
+        if (!user) {
+
+            const returnUrl = encodeURIComponent("/cart.html");
+
+            location.href = "/login.html?redirect=" + returnUrl;
+
+            return;
+        }
+
+
+        if (user.role !== "customer") {
+
+            message.textContent =
+                "Only customers can place orders.";
+
+            return;
+        }
+
 
         const address = document.getElementById(
             "checkout-address"
@@ -297,7 +331,7 @@ async function renderCart() {
 
         if (!address) {
 
-            document.getElementById("cart-message").textContent =
+            message.textContent =
                 "Please enter your delivery address.";
 
             return;
@@ -315,7 +349,6 @@ async function renderCart() {
                 "/api/orders",
                 {
                     method: "POST",
-
                     body: JSON.stringify({
                         delivery_address: address
                     })
@@ -332,8 +365,7 @@ async function renderCart() {
 
         } catch (error) {
 
-            document.getElementById("cart-message").textContent =
-                error.message;
+            message.textContent = error.message;
 
             button.disabled = false;
 

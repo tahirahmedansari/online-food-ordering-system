@@ -5,11 +5,31 @@ let resetEmail = "";
 let verifiedOTP = "";
 
 // ========================================
+// GUEST CART REDIRECT
+// ========================================
+
+// Only allow the cart redirect requested by guest checkout.
+const requestedRedirect =
+    new URLSearchParams(window.location.search).get("redirect");
+
+function getCustomerRedirect(serverRedirect = "/cart.html") {
+
+    if (requestedRedirect === "/cart.html") {
+        return "/cart.html";
+    }
+
+    return serverRedirect || "/cart.html";
+}
+
+
+// ========================================
 // SHOW MESSAGES
 // ========================================
 
 function authMessage(text, error = false) {
+
     $("auth-message").textContent = text;
+
     $("auth-message").style.color = error
         ? "#ff8585"
         : "#ffad7d";
@@ -63,6 +83,7 @@ function hideAllViews() {
 
 }
 
+
 function showSignup() {
 
     hideAllViews();
@@ -71,6 +92,7 @@ function showSignup() {
 
     authMessage("");
 }
+
 
 function showLogin() {
 
@@ -84,13 +106,15 @@ function showLogin() {
     authMessage("");
 }
 
+
 function showForgotPassword() {
 
     hideAllViews();
 
     $("forgot-view").classList.remove("hidden");
 
-    $("forgot-email").value = $("login-email").value.trim();
+    $("forgot-email").value =
+        $("login-email").value.trim();
 
     authMessage("");
 }
@@ -140,19 +164,27 @@ document.querySelectorAll(".show-pass").forEach(button => {
 async function send(url, data) {
 
     const response = await fetch(url, {
+
         method: "POST",
+
+        credentials: "same-origin",
 
         headers: {
             "Content-Type": "application/json"
         },
 
         body: JSON.stringify(data)
+
     });
 
     const result = await response.json();
 
     if (!response.ok) {
-        throw new Error(result.error || "Something went wrong.");
+
+        throw new Error(
+            result.error || "Something went wrong."
+        );
+
     }
 
     return result;
@@ -190,7 +222,17 @@ $("loginForm").onsubmit = async e => {
 
         });
 
-        window.location.href = data.redirect;
+        // Admin always goes to admin dashboard.
+        if (data.user && data.user.role === "admin") {
+
+            window.location.href = "/admin.html";
+
+            return;
+        }
+
+        // Customer returns to cart after guest checkout.
+        window.location.href =
+            getCustomerRedirect(data.redirect);
 
     } catch (error) {
 
@@ -236,7 +278,7 @@ $("signupForm").onsubmit = async e => {
 
     try {
 
-        await send("/api/signup", {
+        const data = await send("/api/signup", {
 
             full_name: $("signup-name").value,
 
@@ -250,7 +292,9 @@ $("signupForm").onsubmit = async e => {
 
         });
 
-        window.location.href = "/menu.html";
+        // Server merges guest cart during signup.
+        window.location.href =
+            getCustomerRedirect(data.redirect);
 
     } catch (error) {
 
@@ -297,7 +341,8 @@ $("forgotForm").onsubmit = async e => {
         $("otp-view").classList.remove("hidden");
 
         authMessage(
-            data.message || "If your account is registered, an OTP has been sent to your email."
+            data.message ||
+            "If your account is registered, an OTP has been sent to your email."
         );
 
     } catch (error) {
@@ -347,7 +392,8 @@ $("otpForm").onsubmit = async e => {
         $("reset-view").classList.remove("hidden");
 
         authMessage(
-            data.message || "OTP verified successfully. Set your new password."
+            data.message ||
+            "OTP verified successfully. Set your new password."
         );
 
     } catch (error) {
@@ -389,7 +435,8 @@ $("resend-otp").onclick = async () => {
         verifiedOTP = "";
 
         authMessage(
-            data.message || "If your account is registered, a new OTP has been sent."
+            data.message ||
+            "If your account is registered, a new OTP has been sent."
         );
 
     } catch (error) {
@@ -411,7 +458,8 @@ $("resetForm").onsubmit = async e => {
 
     const newPassword = $("new-password").value;
 
-    const confirmPassword = $("confirm-new-password").value;
+    const confirmPassword =
+        $("confirm-new-password").value;
 
     if (newPassword.length < 8) {
 
@@ -488,7 +536,9 @@ $("resetForm").onsubmit = async e => {
 // CHECK EXISTING LOGIN SESSION
 // ========================================
 
-fetch("/api/me")
+fetch("/api/me", {
+    credentials: "same-origin"
+})
 
     .then(response => response.json())
 
@@ -496,10 +546,16 @@ fetch("/api/me")
 
         if (data.user) {
 
-            window.location.href =
-                data.user.role === "admin"
-                    ? "/admin.html"
-                    : "/menu.html";
+            if (data.user.role === "admin") {
+
+                window.location.href = "/admin.html";
+
+            } else {
+
+                window.location.href =
+                    getCustomerRedirect("/cart.html");
+
+            }
 
         }
 

@@ -4,37 +4,21 @@
 
 <head>
 
-    <!-- ========================================
-         1. PAGE SETTINGS
-    ========================================= -->
-
+    <!-- PAGE SETTINGS -->
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link rel="icon" type="image/png" href="Forkly Food Delivery Glow Logo.png">
 
+    <title>Explore Menu | Forkly</title>
 
-    <!-- ========================================
-         2. PAGE TITLE
-    ========================================= -->
-
-    <title>Menu | Forkly</title>
-
-
-    <!-- ========================================
-         3. GOOGLE FONTS
-    ========================================= -->
-
+    <!-- GOOGLE FONTS -->
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap"
         rel="stylesheet"
     >
 
-
-    <!-- ========================================
-         4. MAIN CSS
-    ========================================= -->
-
+    <!-- MAIN CSS -->
     <link rel="stylesheet" href="css/style.css">
 
 </head>
@@ -42,22 +26,14 @@
 
 <body>
 
-    <!-- ========================================
-         5. NAVIGATION BAR
-    ========================================= -->
-
+    <!-- NAVIGATION -->
     <div id="app-nav"></div>
 
 
-    <!-- ========================================
-         6. MAIN MENU CONTENT
-    ========================================= -->
-
+    <!-- MAIN MENU -->
     <main class="container">
 
-
-        <!-- Menu Hero Section -->
-
+        <!-- MENU HERO -->
         <section class="menu-hero">
 
             <div>
@@ -71,20 +47,18 @@
                 </h1>
 
                 <p class="muted">
-                    Your next favourite meal is just a few clicks away.
+                    Explore our delicious menu and find your next favourite meal.
                 </p>
 
             </div>
 
-
-            <!-- Delivery Location -->
-
+            <!-- DELIVERY LOCATION -->
             <div class="delivery-pill">
 
-                ⌖ Delivering to
+                <span>⌖ Delivering to</span>
 
                 <b id="delivery-location">
-                    your address
+                    Add address at checkout
                 </b>
 
             </div>
@@ -92,10 +66,7 @@
         </section>
 
 
-        <!-- ========================================
-             7. PROMOTIONAL BANNER
-        ========================================= -->
-
+        <!-- PROMOTIONAL BANNER -->
         <section class="promo">
 
             <div>
@@ -114,7 +85,6 @@
 
             </div>
 
-
             <div class="promo-art">
                 🍔
             </div>
@@ -122,10 +92,7 @@
         </section>
 
 
-        <!-- ========================================
-             8. MENU SEARCH SECTION
-        ========================================= -->
-
+        <!-- MENU SEARCH -->
         <div class="section-head">
 
             <div>
@@ -140,35 +107,32 @@
 
             </div>
 
-
-            <!-- Search Food -->
-
             <input
+                type="search"
                 id="menu-search"
                 class="search-input"
                 placeholder="Search food..."
+                autocomplete="off"
             >
 
         </div>
 
 
-        <!-- ========================================
-             9. FOOD CATEGORIES
-        ========================================= -->
-
+        <!-- FOOD CATEGORIES -->
         <div id="category-list" class="category-list">
 
-            <button class="chip active" data-category="all">
+            <button
+                type="button"
+                class="chip active"
+                data-category="all"
+            >
                 All
             </button>
 
         </div>
 
 
-        <!-- ========================================
-             10. FOOD MENU GRID
-        ========================================= -->
-
+        <!-- FOOD MENU GRID -->
         <div id="menu-grid" class="food-grid">
 
             <div class="loading">
@@ -178,21 +142,64 @@
         </div>
 
 
+        <!-- GUEST INFORMATION -->
+        <div
+            id="guest-menu-message"
+            style="
+                display:none;
+                margin:30px 0;
+                padding:16px 20px;
+                border-radius:14px;
+                background:rgba(255,120,56,0.10);
+                border:1px solid rgba(255,120,56,0.25);
+                color:inherit;
+                text-align:center;
+            "
+        >
+            You are browsing as a guest. You can add food to your cart.
+            Login is required only when placing your order.
+        </div>
+
     </main>
 
 
-    <!-- ========================================
-         11. JAVASCRIPT FILES
-    ========================================= -->
-
-    <!-- Common JavaScript -->
-
+    <!-- COMMON JAVASCRIPT -->
     <script src="js/common.js"></script>
 
-
-    <!-- Menu JavaScript -->
-
+    <!-- MENU JAVASCRIPT -->
     <script src="js/menu.js"></script>
+
+
+    <!-- GUEST MESSAGE -->
+    <script>
+
+        fetch("/api/me", {
+            credentials: "same-origin"
+        })
+
+        .then(response => response.json())
+
+        .then(data => {
+
+            if (!data.user) {
+
+                const message = document.getElementById(
+                    "guest-menu-message"
+                );
+
+                if (message) {
+                    message.style.display = "block";
+                }
+
+            }
+
+        })
+
+        .catch(error => {
+            console.error("Session check error:", error);
+        });
+
+    </script>
 
 </body>
 

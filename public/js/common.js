@@ -1,11 +1,14 @@
+
 // ========================================
 // 1. CURRENCY FORMAT
 // ========================================
 
 const money = n => {
+
     return "Rs " + Number(n || 0).toLocaleString("en-PK", {
         maximumFractionDigits: 0
     });
+
 };
 
 
@@ -16,31 +19,48 @@ const money = n => {
 async function api(url, options = {}) {
 
     const response = await fetch(url, {
+
         ...options,
+
+        credentials: "same-origin",
 
         headers: {
             "Content-Type": "application/json",
             ...(options.headers || {})
         }
+
     });
 
-    const data = await response.json();
+
+    // Handle JSON safely
+
+    let data;
+
+    try {
+
+        data = await response.json();
+
+    } catch {
+
+        throw new Error("Invalid server response. Please try again.");
+
+    }
 
 
-    // Handle API errors
+    // Handle API errors.
+    // Do not automatically redirect guests from every 401 response.
+    // Individual pages will handle authentication when required.
 
     if (!response.ok) {
-
-        if (response.status === 401) {
-            location.href = "/login.html";
-        }
 
         throw new Error(
             data.error || "Request failed"
         );
+
     }
 
     return data;
+
 }
 
 
@@ -69,58 +89,171 @@ function escapeHtml(s = "") {
 
 async function setupNav() {
 
-    const { user } = await api("/api/me");
+    const navContainer = document.getElementById("app-nav");
+
+    // If page does not have navbar container, stop.
+
+    if (!navContainer) {
+        return null;
+    }
 
 
-    // Check login
+    // Get current session.
+    // Guests are allowed to access public pages.
+
+    let user = null;
+
+    try {
+
+        const session = await api("/api/me");
+
+        user = session.user || null;
+
+    } catch (error) {
+
+        console.error("Session check failed:", error);
+
+    }
+
+
+    const currentPage = location.pathname;
+
+
+    // ========================================
+    // 5. GUEST PAGE ACCESS
+    // ========================================
 
     if (!user) {
 
-        location.href = "/";
+        // Guest can browse menu and cart.
+        // Login is required for orders and admin pages.
 
-        return;
-    }
+        const protectedPages = [
+            "/orders.html",
+            "/admin.html"
+        ];
+
+        const isProtectedPage = protectedPages.some(page =>
+            currentPage.endsWith(page)
+        );
+
+        if (isProtectedPage) {
+
+            location.href = "/login.html";
+
+            return null;
+
+        }
 
 
-    // Admin page protection
+        // Guest navigation
 
-    if (
-        user.role === "admin" &&
-        !location.pathname.endsWith("admin.html")
-    ) {
+        navContainer.innerHTML = `
 
-        location.href = "/admin.html";
+            <nav class="navbar">
 
-        return;
-    }
+                <a
+                    class="brand"
+                    href="/index.html"
+                >
+
+                    <span class="brand-mark">
+                        F
+                    </span>
+
+                    forkly<span class="orange">.</span>
+
+                </a>
 
 
-    // Customer page protection
+                <div class="nav-links">
 
-    if (
-        user.role === "customer" &&
-        location.pathname.endsWith("admin.html")
-    ) {
+                    <a href="/menu.html">
+                        Menu
+                    </a>
 
-        location.href = "/menu.html";
+                    <a href="/cart.html">
+                        Cart
+                    </a>
 
-        return;
+                </div>
+
+
+                <div class="nav-right">
+
+                    <a
+                        href="/login.html"
+                        class="secondary-btn"
+                    >
+                        Log in
+                    </a>
+
+                    <a
+                        href="/login.html"
+                        class="primary-btn"
+                    >
+                        Sign up ↗
+                    </a>
+
+                </div>
+
+            </nav>
+
+        `;
+
+        return null;
+
     }
 
 
     // ========================================
-    // 5. NAVIGATION LINKS
+    // 6. ADMIN PAGE PROTECTION
+    // ========================================
+
+    if (
+        user.role === "admin" &&
+        !currentPage.endsWith("admin.html")
+    ) {
+
+        location.href = "/admin.html";
+
+        return user;
+
+    }
+
+
+    // ========================================
+    // 7. CUSTOMER PAGE PROTECTION
+    // ========================================
+
+    if (
+        user.role === "customer" &&
+        currentPage.endsWith("admin.html")
+    ) {
+
+        location.href = "/menu.html";
+
+        return user;
+
+    }
+
+
+    // ========================================
+    // 8. NAVIGATION LINKS
     // ========================================
 
     const links = user.role === "admin"
 
         ? `
+
             <a href="/admin.html">
                 Dashboard
             </a>
+
         `
 
         : `
+
             <a href="/menu.html">
                 Menu
             </a>
@@ -132,14 +265,15 @@ async function setupNav() {
             <a href="/cart.html">
                 Cart
             </a>
+
         `;
 
 
     // ========================================
-    // 6. DISPLAY NAVBAR
+    // 9. DISPLAY LOGGED-IN NAVBAR
     // ========================================
 
-    document.getElementById("app-nav").innerHTML = `
+    navContainer.innerHTML = `
 
         <nav class="navbar">
 
@@ -167,13 +301,14 @@ async function setupNav() {
             <div class="nav-right">
 
                 <span class="user-name">
-                    Hi, ${escapeHtml(user.name)}
+                    Hi, ${escapeHtml(user.name || user.full_name || "User")}
                 </span>
 
 
                 <button
                     class="logout-btn"
                     id="logout-btn"
+                    type="button"
                 >
                     Log out ↗
                 </button>
@@ -186,7 +321,7 @@ async function setupNav() {
 
 
     // ========================================
-    // 7. LOGOUT FUNCTION
+    // 10. LOGOUT FUNCTION
     // ========================================
 
     document.getElementById("logout-btn").onclick = async () => {
@@ -203,6 +338,8 @@ async function setupNav() {
 
             console.error("Logout failed:", error);
 
+            alert(error.message);
+
         }
 
     };
@@ -214,14 +351,14 @@ async function setupNav() {
 
 
 // ========================================
-// 8. INITIALIZE NAVBAR
+// 11. INITIALIZE NAVBAR
 // ========================================
 
 document.addEventListener("DOMContentLoaded", () => {
 
     setupNav().catch(error => {
 
-        console.error(error);
+        console.error("Navbar initialization failed:", error);
 
     });
 
