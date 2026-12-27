@@ -200,7 +200,8 @@ const swaggerOptions = {
           responses: {
             200: { description: "Login successful" },
             400: { description: "Missing email or password" },
-            401: { description: "Invalid credentials" }
+            401: { description: "Invalid credentials" },
+            429: { description: "Account temporarily locked after 5 failed attempts" }
           }
         }
       },
@@ -831,9 +832,20 @@ app.post("/api/login", asyncRoute(async (req, res) => {
     });
   }
 
+  const normalizedEmail = email.trim().toLowerCase();
+  console.log("LOGIN ROUTE HIT:", normalizedEmail);
+
   const [rows] = await db.query(
-    "SELECT * FROM users WHERE email = ?",
-    [email.trim().toLowerCase()]
+    `SELECT *,
+      CASE
+        WHEN login_locked_until IS NOT NULL
+        AND login_locked_until > NOW()
+        THEN TIMESTAMPDIFF(SECOND, NOW(), login_locked_until)
+        ELSE 0
+      END AS remaining_seconds
+     FROM users
+     WHERE email = ?`,
+    [normalizedEmail]
   );
 
   if (!rows.length) {
@@ -844,13 +856,90 @@ app.post("/api/login", asyncRoute(async (req, res) => {
 
   const user = rows[0];
 
-  const passwordMatch = await bcrypt.compare(password, user.password);
-
-  if (!passwordMatch) {
-    return res.status(401).json({
-      error: "Invalid email or password."
+  // CHECK ACCOUNT LOCK
+  if (Number(user.remaining_seconds) > 0) {
+    return res.status(429).json({
+      error: "Too many failed login attempts. Account locked for 5 minutes.",
+      locked: true,
+      remainingSeconds: Number(user.remaining_seconds)
     });
   }
+
+  // RESET EXPIRED LOCK
+  if (
+    user.login_locked_until &&
+    Number(user.remaining_seconds) <= 0
+  ) {
+    await db.query(
+      `UPDATE users
+       SET failed_login_attempts = 0,
+           login_locked_until = NULL
+       WHERE user_id = ?`,
+      [user.user_id]
+    );
+
+    user.failed_login_attempts = 0;
+  }
+
+  // CHECK PASSWORD
+  const passwordMatch = await bcrypt.compare(
+    password,
+    user.password
+  );
+
+  // WRONG PASSWORD
+  if (!passwordMatch) {
+
+    await db.query(
+      `UPDATE users
+       SET failed_login_attempts = failed_login_attempts + 1,
+           login_locked_until = CASE
+             WHEN failed_login_attempts + 1 >= 5
+             THEN DATE_ADD(NOW(), INTERVAL 5 MINUTE)
+             ELSE NULL
+           END
+       WHERE user_id = ?`,
+      [user.user_id]
+    );
+
+    const [updatedRows] = await db.query(
+      `SELECT failed_login_attempts,
+       CASE
+         WHEN login_locked_until IS NOT NULL
+         AND login_locked_until > NOW()
+         THEN TIMESTAMPDIFF(SECOND, NOW(), login_locked_until)
+         ELSE 0
+       END AS remaining_seconds
+       FROM users
+       WHERE user_id = ?`,
+      [user.user_id]
+    );
+
+    const attempts = Number(updatedRows[0].failed_login_attempts);
+    const remaining = Number(updatedRows[0].remaining_seconds);
+
+    if (remaining > 0) {
+      return res.status(429).json({
+        error: "Too many failed login attempts. Account locked for 5 minutes.",
+        locked: true,
+        remainingSeconds: remaining
+      });
+    }
+
+    return res.status(401).json({
+      error: "Invalid email or password.",
+      attemptsRemaining: Math.max(0, 5 - attempts)
+    });
+  }
+
+  // SUCCESSFUL LOGIN: RESET ATTEMPTS
+  await db.query(
+    `UPDATE users
+     SET failed_login_attempts = 0,
+         login_locked_until = NULL
+     WHERE user_id = ?`,
+    [user.user_id]
+  );
 
   req.session.user = {
     id: user.user_id,
@@ -861,7 +950,7 @@ app.post("/api/login", asyncRoute(async (req, res) => {
     address: user.address
   };
 
-  // Only customers receive the visitor cart.
+  // MERGE VISITOR CART FOR CUSTOMERS
   if (user.role === "customer") {
     await mergeGuestCart(req);
   }
