@@ -608,3 +608,121 @@ adminLoad().catch(e => {
     `;
 
 });
+
+/* ========================================
+   ADMIN NAVIGATION ACTIVE LINK
+======================================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const navLinks = document.querySelectorAll(".admin-nav-link");
+
+    const sections = document.querySelectorAll(
+        ".admin-main section[id]"
+    );
+
+    navLinks.forEach(link => {
+
+        link.addEventListener("click", () => {
+
+            navLinks.forEach(item =>
+                item.classList.remove("active")
+            );
+
+            link.classList.add("active");
+
+        });
+
+    });
+
+    const observer = new IntersectionObserver(entries => {
+
+        entries.forEach(entry => {
+
+            if (entry.isIntersecting) {
+
+                navLinks.forEach(link => {
+
+                    link.classList.toggle(
+                        "active",
+                        link.getAttribute("href") ===
+                        "#" + entry.target.id
+                    );
+
+                });
+
+            }
+
+        });
+
+    }, {
+        rootMargin: "-25% 0px -65% 0px"
+    });
+
+    sections.forEach(section => observer.observe(section));
+
+});
+/* ========================================
+   ADMIN TAB NAVIGATION
+======================================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const navLinks = document.querySelectorAll(".admin-nav-link");
+
+    const sections = document.querySelectorAll(
+        ".admin-main .admin-section"
+    );
+
+    function showSection(targetId) {
+
+        // Hide all sections
+        sections.forEach(section => {
+            section.classList.remove("active-section");
+        });
+
+        // Show selected section
+        const selectedSection = document.getElementById(targetId);
+
+        if (selectedSection) {
+            selectedSection.classList.add("active-section");
+        }
+
+        // Update active navigation link
+        navLinks.forEach(link => {
+            link.classList.toggle(
+                "active",
+                link.getAttribute("href") === "#" + targetId
+            );
+        });
+
+    }
+
+    // Navigation click events
+    navLinks.forEach(link => {
+
+        link.addEventListener("click", event => {
+
+            event.preventDefault();
+
+            const targetId = link.getAttribute("href").substring(1);
+
+            showSection(targetId);
+
+            // Update URL hash
+            history.replaceState(null, "", "#" + targetId);
+
+        });
+
+    });
+
+    // Open selected section from URL or Dashboard by default
+    const initialSection = window.location.hash.substring(1);
+
+    const validSection = [...sections].some(
+        section => section.id === initialSection
+    );
+
+    showSection(validSection ? initialSection : "dashboard");
+
+});

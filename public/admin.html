@@ -8,7 +8,9 @@
     <title>Admin Dashboard | Forkly</title>
 
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="Forkly Food Delivery Glow Logo.png">
+
+    <link rel="icon" type="image/png" href="Forkly Food Delivery Glow Logo.png">
+
     <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -22,19 +24,51 @@
 
         <h1>Admin <em>dashboard.</em></h1>
 
+        <!-- ADMIN NAVIGATION -->
+        <nav class="admin-navigation" id="admin-navigation">
+
+            <a href="#dashboard" class="admin-nav-link active">
+                Dashboard
+            </a>
+
+            <a href="#manage-orders" class="admin-nav-link">
+                Manage Orders
+            </a>
+
+            <a href="#menu-management" class="admin-nav-link">
+                Menu Management
+            </a>
+
+            <a href="#add-category" class="admin-nav-link">
+                Add Category
+            </a>
+
+            <a href="#manage-admins" class="admin-nav-link">
+                Manage Admins
+            </a>
+
+        </nav>
+
+
         <!-- DASHBOARD STATISTICS -->
-        <div id="admin-stats" class="stats-grid"></div>
+        <section id="dashboard" class="admin-section admin-dashboard-section">
+
+            <div id="admin-stats" class="stats-grid"></div>
+
+        </section>
 
 
         <!-- MANAGE ORDERS -->
-        <section class="admin-section">
+        <section id="manage-orders" class="admin-section">
 
             <div class="section-head">
+
                 <h2>Manage <em>orders</em></h2>
 
                 <button class="secondary-btn" id="refresh-orders">
                     ↻ Refresh
                 </button>
+
             </div>
 
             <div id="admin-orders"></div>
@@ -43,7 +77,7 @@
 
 
         <!-- MENU MANAGEMENT -->
-        <section class="admin-section">
+        <section id="menu-management" class="admin-section">
 
             <div class="section-head">
                 <h2>Menu <em>management</em></h2>
@@ -51,11 +85,7 @@
 
             <form id="add-food-form" class="admin-form">
 
-                <input
-                    id="food-name"
-                    placeholder="Food name"
-                    required
-                >
+                <input id="food-name" placeholder="Food name" required>
 
                 <select id="food-category" required></select>
 
@@ -89,7 +119,7 @@
 
 
         <!-- CATEGORY MANAGEMENT -->
-        <section class="admin-section">
+        <section id="add-category" class="admin-section">
 
             <h2>Add <em>category</em></h2>
 
@@ -116,7 +146,7 @@
 
 
         <!-- MANAGE ADMINS -->
-        <section class="admin-section">
+        <section id="manage-admins" class="admin-section">
 
             <div class="section-head">
                 <h2>Manage <em>admins</em></h2>

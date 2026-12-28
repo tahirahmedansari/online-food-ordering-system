@@ -2618,3 +2618,105 @@ td select { padding: 7px; }
         padding: 25px 20px;
     }
 }
+
+/* ========================================
+   ADMIN NAVIGATION BAR
+======================================== */
+
+.admin-navigation {
+    position: sticky;
+    top: 75px;
+    z-index: 100;
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 12px;
+    margin: 28px 0 35px;
+
+    background: rgba(25, 24, 22, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+
+    backdrop-filter: blur(15px);
+
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.admin-navigation::-webkit-scrollbar {
+    display: none;
+}
+
+.admin-nav-link {
+    flex-shrink: 0;
+
+    padding: 11px 17px;
+
+    color: #aaa;
+    text-decoration: none;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    border-radius: 9px;
+
+    transition: 0.25s ease;
+}
+
+.admin-nav-link:hover {
+    color: #fff;
+    background: rgba(255, 120, 56, 0.12);
+}
+
+.admin-nav-link.active {
+    background: #ff7838;
+    color: #fff;
+}
+
+/* Smooth section navigation */
+
+html {
+    scroll-behavior: smooth;
+}
+
+.admin-main section[id] {
+    scroll-margin-top: 155px;
+}
+
+/* Mobile navigation */
+
+@media (max-width: 650px) {
+
+    .admin-navigation {
+        top: 65px;
+        margin: 20px 0 28px;
+        padding: 9px;
+        border-radius: 10px;
+    }
+
+    .admin-nav-link {
+        padding: 10px 13px;
+        font-size: 12px;
+    }
+
+}
+/* Hide all admin sections by default */
+.admin-main .admin-section {
+    display: none;
+}
+
+/* Show only active section */
+.admin-main .admin-section.active-section {
+    display: block;
+}
+
+/* Dashboard section */
+.admin-main .admin-dashboard-section {
+    display: none;
+}
+
+.admin-main .admin-dashboard-section.active-section {
+    display: block;
+}
